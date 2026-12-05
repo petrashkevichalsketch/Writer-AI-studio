@@ -62,9 +62,9 @@
            placeholder="{{ _('напр. 3000; пусто — формат книги проекта') }}">
   </label>
   <label>
-    <span>{{ _('Max tokens генерации главы') }}</span>
+    <span>{{ _('Max tokens обычной модели — потолок вывода всех стадий (0 = без лимита)') }}</span>
     <input type="number" name="chapter_max_tokens" value="{{ settings.chapter_max_tokens }}"
-           placeholder="12000">
+           placeholder="128000">
   </label>
   <label>
     <span>Thinking</span>
@@ -122,9 +122,9 @@
   </div>
   <datalist id="dl-models-strong"></datalist>
   <label>
-    <span>{{ _('Strong max tokens (для больших JSON)') }}</span>
+    <span>{{ _('Strong max tokens — потолок вывода сильной модели (0 = без лимита)') }}</span>
     <input type="number" name="strong_max_tokens" value="{{ settings.strong_max_tokens }}"
-           placeholder="32000">
+           placeholder="128000">
   </label>
   <label>
     <span>Strong thinking</span>

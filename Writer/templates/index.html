@@ -16,6 +16,29 @@
   </p>
 
   <form method="post" action="/api/project" class="card form">
+    {% set ps = project.plot_structure if project and project.plot_structure else 'stc' %}
+    <input type="hidden" name="plot_structure" id="plot-structure-input" value="{{ ps }}">
+    <div class="model-switch" id="plot-switch" style="margin-bottom: 6px;"
+         data-hint="{{ _('Каркас сюжета: 15 битов «Спаси кота» или 12 стадий «Путешествия героя». Выбор фиксируется при создании проекта. Подробно — в Справке.') }}"
+         data-hint-locked="{{ _('Каркас выбирается только при жанровом режиме «Обычный»: ЛитРПГ и Бояръ-анимэ приносят свой каркас.') }}">
+      <button type="button" class="model-btn{% if ps != 'hero_journey' %} active{% endif %}"
+              data-plot="stc" id="plot-btn-stc">
+        <span class="m-ico"><svg class="i" viewBox="0 0 24 24"><polyline points="3 19 8 19 8 13 14 13 14 8 21 8"/><circle cx="3" cy="19" r="1"/><circle cx="21" cy="8" r="1"/></svg></span>
+        <span class="m-text">
+          <span class="m-label">{{ _('Спасти кота') }}</span>
+          <span class="m-sub">{{ _('15 битов') }}</span>
+        </span>
+      </button>
+      <button type="button" class="model-btn{% if ps == 'hero_journey' %} active{% endif %}"
+              data-plot="hero_journey" id="plot-btn-hj">
+        <span class="m-ico"><svg class="i" viewBox="0 0 24 24"><path d="M20.5 15a9 9 0 1 1-.5-7"/><polyline points="21 4 21 9 16 9"/></svg></span>
+        <span class="m-text">
+          <span class="m-label">{{ _('Путешествие героя') }}</span>
+          <span class="m-sub">{{ _('12 стадий') }}</span>
+        </span>
+      </button>
+    </div>
+    <small class="muted" id="plot-switch-hint"></small>
     <label>
       <span>{{ _('1. Тема') }}</span>
       <input type="text" name="theme" required
@@ -82,14 +105,14 @@
     </label>
 
     <label>
-      <span>{{ _('7. Режим RPG (модификатор жанра)') }}</span>
+      <span>{{ _('7. Жанровый режим (модификатор)') }}</span>
       <select name="rpg_mode">
         {% for m in rpg_modes %}
           <option value="{{ m }}"
             {% if (project and project.rpg_mode == m) or (not project and m == 'none') %}selected{% endif %}>{{ rpg_mode_labels.get(m, m) }}</option>
         {% endfor %}
       </select>
-      <small class="muted">{{ _('ЛитРПГ / РеалРПГ — жанровые промпты всех стадий: мир из двух слоёв, «Жанр» — жанр игры. Подробнее — в Справке.') }}</small>
+      <small class="muted">{{ _('ЛитРПГ / РеалРПГ — жанровые промпты всех стадий: мир из двух слоёв, «Жанр» — жанр игры. Бояръ-анимэ — путь воина в мире боярских родов: рост по ступеням дара и статуса, каждая ступень оплачивается. Подробнее — в Справке.') }}</small>
     </label>
 
     <label>
@@ -233,6 +256,31 @@
     const btnCus = document.getElementById('tab-btn-custom');
     const modeStd = document.getElementById('mode-standard');
     const modeCus = document.getElementById('mode-custom');
+
+    // Переключатель каркаса сюжета: значение лежит в скрытом поле,
+    // при жанровом режиме ≠ «Обычный» кнопки погашены
+    const psInput = document.getElementById('plot-structure-input');
+    const psSwitch = document.getElementById('plot-switch');
+    const psHint = document.getElementById('plot-switch-hint');
+    const rpgSel = document.querySelector('select[name="rpg_mode"]');
+    if (psInput && psSwitch && rpgSel) {
+      const psBtns = Array.from(psSwitch.querySelectorAll('.model-btn'));
+      const psApply = () => {
+        const locked = rpgSel.value !== 'none';
+        psBtns.forEach(b => {
+          b.classList.toggle('active', b.dataset.plot === psInput.value);
+          b.classList.toggle('disabled', locked);
+        });
+        psHint.textContent = psSwitch.dataset[locked ? 'hintLocked' : 'hint'];
+      };
+      psBtns.forEach(b => b.addEventListener('click', () => {
+        if (b.classList.contains('disabled')) return;
+        psInput.value = b.dataset.plot;
+        psApply();
+      }));
+      rpgSel.addEventListener('change', psApply);
+      psApply();
+    }
 
     if (btnStd && btnCus) {
       btnStd.addEventListener('click', () => {
