@@ -566,6 +566,63 @@ _STEP2_RE = re.compile(
 _SCENE_MAX_TOKENS_CAP = 8000
 
 
+# ────────────────────────────────────────────────────────────────
+# Промпт-кэш Anthropic (cache_control) для по-сценной генерации
+# ────────────────────────────────────────────────────────────────
+
+def _cache_enabled(profile: str) -> bool:
+    """Кэш включён в настройках и модель профиля — Claude на облаке.
+    Локальным серверам cache_control не отправляем (400 на лишнее поле)."""
+    if (db.get_setting("strong_prompt_caching") or "true") != "true":
+        return False
+    base, _tok, mdl, _th = llm._cfg(profile)
+    if llm._is_local(base):
+        return False
+    return "claude" in (mdl or "").lower()
+
+
+def _cached_messages(system: str, user_payload: dict) -> list[dict]:
+    """messages с точками кэша Anthropic: system и стабильный префикс
+    user-JSON (task + input: лор, персонажи, мета главы) помечены
+    cache_control — они одинаковы у всех сцен главы; динамика (план
+    сцены, позиция, хвост предыдущей сцены) — во втором блоке.
+
+    Стабильная и динамическая части склеиваются обратно в тот же payload:
+    префикс без внешней закрывающей «}» + суффикс без внешней «{». Разрыв
+    попадает на границу токенов — даже если роутер вставит перевод строки
+    между блоками, JSON останется валидным."""
+    stable = {"task": user_payload["task"], "input": user_payload["input"]}
+    dynamic = {k: v for k, v in user_payload.items()
+               if k not in ("task", "input")}
+    dumps = lambda d: json.dumps(d, ensure_ascii=False, indent=2)  # noqa: E731
+    head = dumps(stable)[:-1]
+    tail = "," + dumps(dynamic)[1:]
+    return [
+        {"role": "system",
+         "content": [{"type": "text", "text": system,
+                      "cache_control": {"type": "ephemeral"}}]},
+        {"role": "user",
+         "content": [
+             {"type": "text", "text": head,
+              "cache_control": {"type": "ephemeral"}},
+             {"type": "text", "text": tail},
+         ]},
+    ]
+
+
+def _scene_messages(system: str, user_payload: dict,
+                    profile: str) -> list[dict]:
+    """messages одного сценического запроса; с включённым кэшем —
+    в блочном виде с cache_control."""
+    if _cache_enabled(profile):
+        return _cached_messages(system, user_payload)
+    return [
+        {"role": "system", "content": system},
+        {"role": "user",
+         "content": json.dumps(user_payload, ensure_ascii=False, indent=2)},
+    ]
+
+
 def _pump_llm(q: queue.Queue, messages: list[dict], profile: str,
               max_tokens: int, stop: threading.Event,
               temperature: float = 0.4) -> None:
@@ -1023,12 +1080,7 @@ async def _generate_scenes_impl(num: int, qa_answers: list[dict] | None,
             "previous_scene_tail": (scenes_text[-1][-1200:]
                                     if scenes_text else None),
         }
-        messages = [
-            {"role": "system", "content": system},
-            {"role": "user",
-             "content": json.dumps(user_payload, ensure_ascii=False,
-                                   indent=2)},
-        ]
+        messages = _scene_messages(system, user_payload, profile)
 
         # Сцена 1 задаёт голос главы — свежесть важнее однообразия;
         # дальше температура ниже: меньше дрейфа стиля между сценами.
@@ -1125,12 +1177,7 @@ async def _generate_scenes_impl(num: int, qa_answers: list[dict] | None,
             cont_payload = dict(user_payload)
             cont_payload["scene_text_so_far"] = scene_text
             cont_payload["continue_scene"] = True
-            cont_messages = [
-                {"role": "system", "content": system},
-                {"role": "user",
-                 "content": json.dumps(cont_payload, ensure_ascii=False,
-                                       indent=2)},
-            ]
+            cont_messages = _scene_messages(system, cont_payload, profile)
             cont_parts: list[str] = []
             try:
                 async for ev in run_stream(cont_messages, cont_parts,

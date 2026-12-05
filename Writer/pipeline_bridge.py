@@ -243,9 +243,13 @@ async def run_strong_stage(stage: str) -> AsyncIterator[dict]:
     bible = db.get_full_bible()
     max_attempts = 2
     errors: list[str] = []
+    # Обрыв вывода (лимит размышлений у Opus/Gemini): вторая попытка
+    # с заниженным effort/thinking (см. llm.set_thinking_retry).
+    retry_thinking = False
     loop = asyncio.get_running_loop()
 
     for attempt in range(1, max_attempts + 1):
+        llm.set_thinking_retry(retry_thinking)
         yield {"type": "attempt", "stage": stage,
                "attempt": attempt, "max": max_attempts}
 
@@ -273,6 +277,7 @@ async def run_strong_stage(stage: str) -> AsyncIterator[dict]:
             yield {"type": "exception", "stage": stage,
                    "attempt": attempt, "message": str(e)}
             if attempt < max_attempts:
+                retry_thinking = llm.thinking_truncated(str(e))
                 await asyncio.sleep(1)
                 continue
             yield {"type": "stage_failed", "stage": stage,
@@ -286,10 +291,14 @@ async def run_strong_stage(stage: str) -> AsyncIterator[dict]:
             data = parse_json(raw)
         except JSONParseError as e:
             errors = [_t("JSON не распознан: {e}", e=e)]
+            # Обрыв вывода — чаще всего модель остановилась на лимите
+            # размышлений: вторая попытка с effort/thinking на минимуме.
+            retry_thinking = True
             yield {"type": "validation_failed", "stage": stage,
                    "attempt": attempt, "errors": errors}
             continue
 
+        retry_thinking = False
         raw_errors = validator_fn(data, bible) if validator_fn else []
         # Для показа — на языке UI; для ретрая модели — исходные строки.
         shown = [translate(x) if isinstance(x, str) else x

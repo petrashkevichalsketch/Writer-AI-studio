@@ -76,6 +76,23 @@ def _known_locations(bible: dict) -> list[dict]:
     ]
 
 
+def _expected_gains(bible: dict, chapter_num: int) -> list[dict]:
+    """Записи гроссбуха прокачки, запланированные для этой главы.
+
+    Анализатор не видит story_structure целиком; без ожидаемых
+    приобретений он придумывает имя способности из прозы, и оно
+    расходится с планом — писатель берёт имя из той же записи.
+    Это подсказка, не проверка: sanitize по ней ничего не отбрасывает."""
+    ledger = ((bible.get("story_structure") or {})
+              .get("progression_ledger") or [])
+    return [
+        {"id": g.get("id"), "gain": g.get("gain"), "cost": g.get("cost"),
+         "limit": g.get("limit"), "source": g.get("source")}
+        for g in ledger
+        if isinstance(g, dict) and g.get("chapter") == chapter_num
+    ]
+
+
 def analyze(chapter_num: int, text: str, plan: dict,
             bible: dict) -> dict:
     payload = {
@@ -87,6 +104,7 @@ def analyze(chapter_num: int, text: str, plan: dict,
             "characters_known": _known_characters(bible),
             "secrets_known": _known_secrets(bible),
             "locations_known": _known_locations(bible),
+            "expected_gains": _expected_gains(bible, chapter_num),
         },
     }
     raw = llm.chat(
@@ -135,6 +153,17 @@ def _load_current_abilities() -> dict[str, dict]:
 
 def _normalize(s: str) -> str:
     return (s or "").lower().replace("ё", "е").strip()
+
+
+def _stem(w: str) -> str:
+    """Грубый стем для предупреждений: «тень»/«тени» → «тен»,
+    «связь»/«связи» → «связ». Точность не нужна — это подсказка
+    человеку, а не автоматическое решение."""
+    if len(w) >= 6:
+        return w[:-2]
+    if len(w) >= 4:
+        return w[:-1]
+    return w
 
 
 def sanitize_patch(patch: dict, bible: dict) -> tuple[dict, list[str]]:
@@ -304,12 +333,10 @@ def sanitize_patch(patch: dict, bible: dict) -> tuple[dict, list[str]]:
             if norm_ex == norm_new:
                 matched = ex_name
                 break
-            if len(norm_new) >= 4 and len(norm_ex) >= 4:
-                if norm_new in norm_ex or norm_ex in norm_new:
-                    matched = ex_name
-                    break
 
         if matched:
+            # Точное совпадение — модель вернула существующую способность
+            # как новую: легитимный дедуп, конвертируем в апгрейд.
             existing_level = int(existing[matched].get("level", 1) or 1)
             new_level = min(existing_level + 1, 5)
             if new_level < 2:
@@ -323,11 +350,32 @@ def sanitize_patch(patch: dict, bible: dict) -> tuple[dict, list[str]]:
                                 name=name, matched=matched),
             })
             warnings.append(_t(
-                "«{name}» похожа на существующую «{matched}» у {cid} — "
+                "«{name}» совпала с существующей «{matched}» у {cid} — "
                 "переведена в abilities_upgraded (level {lv1} → {lv2})",
                 name=name, matched=matched, cid=cid,
                 lv1=existing_level, lv2=new_level))
             continue
+
+        # Похожесть по подстроке/корню молчу не конвертирую: «Шаг тени» и
+        # «Шаг сквозь тень» — разные записи, а морфология русского
+        # («тень»/«тени») ломает и подстроку, и точное совпадение.
+        # Раньше плановое приобретение тихо превращалось в +1 к чужому
+        # навыку и терялось. Теперь — только предупреждение: патч
+        # проходит целиком, разбирает пользователь (fail-open).
+        for ex_name in existing.keys():
+            norm_ex = _normalize(ex_name)
+            hit = (len(norm_new) >= 4 and len(norm_ex) >= 4
+                   and (norm_new in norm_ex or norm_ex in norm_new))
+            if not hit:
+                stems_new = {_stem(w) for w in norm_new.split()}
+                stems_ex = {_stem(w) for w in norm_ex.split()}
+                hit = bool(stems_new & stems_ex)
+            if hit:
+                warnings.append(_t(
+                    "«{name}» похожа на существующую «{matched}» у {cid} — "
+                    "оставлена как новая способность, проверьте вручную",
+                    name=name, matched=ex_name, cid=cid))
+                break
 
         clean_ag.append(ab)
 
