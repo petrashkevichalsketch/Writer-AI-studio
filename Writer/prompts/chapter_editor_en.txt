@@ -5,9 +5,9 @@ Task: Analyze and edit the piece of fiction below. Your main goal is to eliminat
 What to look for and fix (Stylistic checklist):
 1. Bureaucratic prose and pleonasm: remove dry, "officialese" phrasing, redundant repetition, and unnecessary filler words ("relatively", "began to", "somewhat", "in a way", "several").
 2. Tautology and monotony: collocation errors, frequent word repetitions, and identical sentence openings in neighboring sentences (e.g., long "He... He..." runs).
-3. Rhythm and sentence length (burstiness): eliminate syntactic monotony. Alternate long descriptive sentences with short, punchy ones.
+3. Rhythm and sentence length (burstiness): eliminate syntactic monotony. The length and construction of a sentence must fit the action, intonation, and meaning: short ones for combat and refusal, long ones for breathing space and reflection. Do not alternate long and short sentences mechanically.
 4. Dialogue: make lines sound natural for each specific character; get rid of unnatural attribution (replace clunky speech verbs like "declaimed" with plain ones or with actions).
-5. "Show, don't tell": flag places where emotions or states are named outright instead of being conveyed through detail and action.
+5. "Show, don't tell": flag places where emotions or states are named outright instead of being conveyed through detail and action. Leave an emotion named where that is more precise and natural, and do not replace it with contrived actions just to demonstrate a feeling.
 6. Grammar and agreement:
    - agreement errors in gender, number, and case (a modifier, participle, or predicate that disagrees with its head word);
    - loss of the subject–predicate connection in long sentences;

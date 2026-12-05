@@ -19,7 +19,7 @@ TYPE PURITY — STRICT:
 - If it was a number (1240) — return the number (1240), not a string ('1240').
 - If it was a string — return a string, without numbers, dates, or codes
   inserted into it.
-- If it was an array — return an array of the same length and structure.
+- If it was an array — return an array of the same structure. Change the length only when the suggestion explicitly requires it (adding or removing an object); otherwise the length stays the same.
 - If it was null — return null.
 
 NEVER write explanations, comments, or caveats INSIDE values.
