@@ -9,15 +9,18 @@ import llm
 import prompt_loader
 import validator
 
-from config import ERA_KB_MAX_CHARS
+from config import ERA_KB_MAX_CHARS, era_kb_kind
 from .json_utils import parse_json
 from .registry import StageSpec, register
 
 
-# Правило справочника мира/эпохи: добавляется к системным промптам
-# мировых стадий, только если пользователь заполнил справку (era_kb).
+# Правила справочника мира (era_kb): добавляются к системным промптам
+# мировых стадий, только если пользователь заполнил справку. Набор
+# зависит от режима проекта (config.era_kb_kind): «hist» — реальная
+# эпоха, «rpg» — мир игры/Системы, «boyar» — мир боярских родов,
+# «world» — вымышленный мир. Сама передача справки от режима не зависит.
 _ERA_KB_RULES = {
-    "ru": (
+    "hist": {"ru": (
         "\n\n━━━ СПРАВОЧНИК МИРА/ЭПОХИ (era_kb) ━━━\n"
         "Во входных данных есть input.project.era_kb — справочник "
         "мира/эпохи, составленный пользователем из источников. Факты "
@@ -30,8 +33,7 @@ _ERA_KB_RULES = {
         "них сама. Если справочник расходится с общеизвестной "
         "хроникой, для деталей места следуй справочнику и не "
         "выдумывай третьего варианта."
-    ),
-    "en": (
+    ), "en": (
         "\n\n━━━ WORLD/ERA KNOWLEDGE BASE (era_kb) ━━━\n"
         "The input contains input.project.era_kb — a world/era "
         "reference compiled by the user from sources. Facts from it "
@@ -45,7 +47,109 @@ _ERA_KB_RULES = {
         "on its own. If the reference conflicts with well-known "
         "chronology, follow the reference for local details and do "
         "not invent a third variant."
-    ),
+    )},
+    # Обычный режим: справка — канон вымышленного сеттинга.
+    "world": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) ━━━\n"
+        "Во входных данных есть input.project.era_kb — справочник мира "
+        "книги, составленный пользователем: канон сеттинга (география, "
+        "народы и расы, законы магии или технологий, фракции и державы, "
+        "история, экономика, быт). Факты из него приоритетнее твоих "
+        "догадок и общих знаний; не противоречь ему и не придумывай "
+        "второй версии того, что в нём уже названо. Места, народы, "
+        "организации и события из справки входят в мировые слои — "
+        "историю, институции, географию, экономику, общество, культуру — "
+        "как есть, по справке, под своими именами. Чего в справке нет, "
+        "достраивай как обычно, в согласии с ней. Сюжет и вымышленных "
+        "персонажей здесь не создавай — их построят отдельные стадии, "
+        "справка дойдёт до них сама."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) ━━━\n"
+        "The input contains input.project.era_kb — the user's reference "
+        "for the book's world: the setting's canon (geography, peoples "
+        "and races, laws of magic or technology, factions and powers, "
+        "history, economy, everyday life). Facts from it take priority "
+        "over your guesses and general knowledge; do not contradict it "
+        "and do not invent a second version of anything it already "
+        "names. Places, peoples, organizations, and events from the "
+        "reference enter the world layers — history, institutions, "
+        "geography, economy, society, culture — as they are, per the "
+        "reference, under their own names. Whatever the reference lacks, "
+        "build as usual, consistent with it. Do not create plot or "
+        "fictional characters here — separate stages will build them, "
+        "and the reference will reach them on its own."
+    )},
+    # ЛитРПГ / РеалРПГ: справка — лор игры, Системы и реальности героя;
+    # факты раскладываются по слоям мира.
+    "rpg": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) ━━━\n"
+        "Во входных данных есть input.project.era_kb — справочник "
+        "пользователя: канон мира игры, Системы и, если описано, "
+        "реальности, где живёт герой (законы Системы и прокачки, классы "
+        "и расы, гильдии и фракции, локации, экономика, хронология). "
+        "Факты из него приоритетнее твоих догадок и общих знаний; не "
+        "противоречь ему и не придумывай второй версии того, что в нём "
+        "уже названо. Для litrpg распределяй факты справки по слоям: "
+        "относящееся к игре — в игровой слой, к обычной жизни героя — в "
+        "реальность. Для realrpg всё относящееся к Системе и к миру, в "
+        "который она пришла, идёт в единый слой. Правила Системы, "
+        "организации, места и события, названные в справке, входят в "
+        "мировые слои как есть, по справке. Чего в справке нет, "
+        "достраивай по правилам жанра. Сюжет и персонажей здесь не "
+        "создавай — их построят отдельные стадии, справка дойдёт до них "
+        "сама."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) ━━━\n"
+        "The input contains input.project.era_kb — the user's reference: "
+        "the canon of the game world, the System and, if described, the "
+        "reality where the hero lives (laws of the System and of "
+        "progression, classes and races, guilds and factions, locations, "
+        "economy, chronology). Facts from it take priority over your "
+        "guesses and general knowledge; do not contradict it and do not "
+        "invent a second version of anything it already names. For "
+        "litrpg distribute the reference's facts across the layers: what "
+        "belongs to the game goes into the game layer, what belongs to "
+        "the hero's ordinary life goes into reality. For realrpg "
+        "everything concerning the System and the world it came into "
+        "goes into the single layer. The System's rules, organizations, "
+        "places, and events named in the reference enter the world "
+        "layers as they are, per the reference. Whatever the reference "
+        "lacks, build by the genre's rules. Do not create plot or "
+        "characters here — separate stages will build them, and the "
+        "reference will reach them on its own."
+    )},
+    # Бояръ-анимэ: справка — канон мира боярских родов (рода, дар и
+    # его ступени, закон рода, разломы).
+    "boyar": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) ━━━\n"
+        "Во входных данных есть input.project.era_kb — справочник "
+        "пользователя о мире бояръ-анимэ: рода и дома (честь, слово, "
+        "закон рода), дар и его ступени, разломы и карантинные зоны, "
+        "ступени статуса, тени. Факты из него приоритетнее твоих "
+        "догадок и общих знаний; не противоречь ему и не придумывай "
+        "второй версии того, что в нём уже названо. Рода, наставников, "
+        "места, ступени и события из справки включай в мировые слои — "
+        "историю, институции, географию, экономику, общество, культуру — "
+        "как есть, по справке, под своими именами. Чего в справке нет, "
+        "достраивай по жанру. Сюжет и вымышленных персонажей здесь не "
+        "создавай — их построят отдельные стадии, справка дойдёт до "
+        "них сама."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) ━━━\n"
+        "The input contains input.project.era_kb — the user's reference "
+        "for the boyar-anime world: clans and houses (honor, word, clan "
+        "law), the gift and its steps, rifts and quarantine zones, "
+        "status steps, the shadows. Facts from it take priority over "
+        "your guesses and general knowledge; do not contradict it and "
+        "do not invent a second version of anything it already names. "
+        "Clans, mentors, places, steps, and events from the reference "
+        "enter the world layers — history, institutions, geography, "
+        "economy, society, culture — as they are, per the reference, "
+        "under their own names. Whatever the reference lacks, build by "
+        "the genre's rules. Do not create plot or fictional characters "
+        "here — separate stages will build them, and the reference will "
+        "reach them on its own."
+    )},
 }
 
 
@@ -56,7 +160,8 @@ def _system_prompt(name: str) -> str:
     prompt = prompt_loader.get_prompt(name) + prompt_loader.json_syntax_rules()
     if db.get_era_kb():
         lang = prompt_loader.current_language()
-        prompt += _ERA_KB_RULES.get(lang, _ERA_KB_RULES["ru"])
+        rules = _ERA_KB_RULES[era_kb_kind(db.get_project())]
+        prompt += rules.get(lang, rules["ru"])
     return prompt
 
 

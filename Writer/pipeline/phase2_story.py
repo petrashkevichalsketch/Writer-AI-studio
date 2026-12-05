@@ -1,18 +1,26 @@
 """Стадии Фазы 2: characters, relations, story_structure, chapter_outline."""
 
 import json
+import logging
 import threading
 from typing import Any
 
 import db
 import llm
 import prompt_loader
+import plot_structure
 import validator
 
-from config import ERA_KB_MAX_CHARS
+from config import ERA_KB_MAX_CHARS, era_kb_kind
 from . import progress as prog
 from .json_utils import parse_json
 from .registry import StageSpec, register
+
+_log = logging.getLogger(__name__)
+
+# Бюджет вывода пакета плана глав: не меньше 12000 токенов и по столько
+# на каждую главу пакета
+OUTLINE_TOKENS_PER_CHAPTER = 4400
 
 # Какая стадия сейчас вызывает _call в этом потоке: включает стрим
 # с отчётом в progress-store (для «голографического экрана» в UI).
@@ -24,12 +32,15 @@ def _system_prompt(name: str) -> str:
     return prompt_loader.get_prompt(name)
 
 
-# Правило справочника эпохи для ПОСЕВНЫХ стадий (characters,
+# Правила справочника для ПОСЕВНЫХ стадий (characters,
 # story_structure): справка — не только факты мира, но и материал
-# книги. Реальные исторические лица могут входить в состав
-# персонажей, реальные события — становиться вехами каркаса.
+# книги. Набор зависит от режима проекта (config.era_kb_kind):
+# «hist» — реальные лица входят в персонажи, реальные события —
+# вехами каркаса; «rpg» — лор игры/Системы; «boyar» — мир боярских
+# родов; «world» — канон вымышленного сеттинга. Передача справки от
+# режима не зависит.
 _ERA_KB_PLOT_RULES = {
-    "ru": (
+    "hist": {"ru": (
         "\n\n━━━ СПРАВОЧНИК ЭПОХИ (era_kb) — посевной материал ━━━\n"
         "Во входных данных есть input.era_kb — справка пользователя о "
         "реальной эпохе/мире из источников.\n"
@@ -46,10 +57,9 @@ _ERA_KB_PLOT_RULES = {
         "- НЕ приписывай реальным лицам вымышленных ключевых "
         "поступков сверх источника и не сдвигай их реальные деяния во "
         "времени. Герой-попаданец (если задан) остаётся вымышленным.\n"
-        "- Полученная библии — канон сюжета; справка не заменяет "
+        "- Построенная библия — канон сюжета; справка не заменяет "
         "стадии, а засевает их."
-    ),
-    "en": (
+    ), "en": (
         "\n\n━━━ ERA REFERENCE (era_kb) — story seed material ━━━\n"
         "The input contains input.era_kb — a user-supplied reference "
         "about the real era/world, compiled from sources.\n"
@@ -68,7 +78,142 @@ _ERA_KB_PLOT_RULES = {
         "time. A displaced hero (if set) remains fictional.\n"
         "- The resulting bible is the plot canon; the reference seeds "
         "the stages, it does not replace them."
-    ),
+    )},
+    # Обычный режим: персонажи и события канона сеттинга — материал книги.
+    "world": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) — посевной материал ━━━\n"
+        "Во входных данных есть input.era_kb — справка пользователя о "
+        "мире книги (канон сеттинга).\n"
+        "- Персонажи, народы, организации и события, названные в "
+        "справке, — часть канона мира, их можно и нужно использовать в "
+        "книге. Персонажей из справки включай в общий массив со своими "
+        "id наравне с новыми вымышленными; имена, статус, способности "
+        "и отношения согласуй со справкой.\n"
+        "- События и хронология из справки — канон мира: вехи каркаса "
+        "(catalyst, midpoint, all_is_lost и другие) могут опираться на "
+        "них, а герой может быть их участником или свидетелем.\n"
+        "- Не приписывай персонажам из справки поступков, которых "
+        "справка не допускает, и не сдвигай названные в ней события во "
+        "времени. Главный герой, если справка его не задаёт, — новый "
+        "вымышленный персонаж.\n"
+        "- Построенная библия — канон сюжета; справка не заменяет "
+        "стадии, а засевает их."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) — story seed material ━━━\n"
+        "The input contains input.era_kb — the user's reference for the "
+        "book's world (the setting's canon).\n"
+        "- Characters, peoples, organizations, and events named in the "
+        "reference are part of the world's canon; use them in the book. "
+        "Include characters from the reference in the same array with "
+        "their own ids alongside new fictional ones; align their names, "
+        "status, abilities, and relationships with the reference.\n"
+        "- Events and chronology from the reference are world canon: "
+        "framework beats (catalyst, midpoint, all_is_lost, etc.) may "
+        "rest on them, and the hero may take part in them or witness "
+        "them.\n"
+        "- Do not attribute actions the reference does not allow to "
+        "characters from it, and do not shift the events it names in "
+        "time. The protagonist, unless the reference sets them, is a new "
+        "fictional character.\n"
+        "- The resulting bible is the plot canon; the reference seeds "
+        "the stages, it does not replace them."
+    )},
+    # ЛитРПГ / РеалРПГ: лор игры/Системы — канон для персонажей,
+    # гроссбуха прокачки, правил системы и лестницы врагов.
+    "rpg": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) — посевной материал ━━━\n"
+        "Во входных данных есть input.era_kb — справка пользователя о "
+        "мире игры/Системы и реальности героя.\n"
+        "- Персонажи, гильдии, фракции, классы и события, названные в "
+        "справке, — канон мира, их можно и нужно использовать в книге. "
+        "Персонажей из справки включай в общий массив со своими id "
+        "наравне с новыми; имена, ранги, способности и отношения "
+        "согласуй со справкой.\n"
+        "- Законы Системы и прокачки из справки — канон: гроссбух "
+        "прокачки, правила системы и лестницу врагов строй в согласии с "
+        "ними, не отменяя названных в справке цен и пределов.\n"
+        "- События и хронология из справки — канон: вехи каркаса "
+        "(catalyst, midpoint, all_is_lost и другие) могут опираться на "
+        "них, а герой может быть их участником или свидетелем.\n"
+        "- Не приписывай персонажам из справки поступков, которых "
+        "справка не допускает, и не сдвигай названные в ней события во "
+        "времени. Главный герой, если справка его не задаёт, — новый "
+        "вымышленный персонаж (для litrpg — игрок, для realrpg — "
+        "человек в мире с Системой).\n"
+        "- Построенная библия — канон сюжета; справка не заменяет "
+        "стадии, а засевает их."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) — story seed material ━━━\n"
+        "The input contains input.era_kb — the user's reference for the "
+        "game world / System and the hero's reality.\n"
+        "- Characters, guilds, factions, classes, and events named in "
+        "the reference are world canon; use them in the book. Include "
+        "characters from the reference in the same array with their own "
+        "ids alongside new ones; align their names, ranks, abilities, "
+        "and relationships with the reference.\n"
+        "- The System's and progression's laws from the reference are "
+        "canon: build the progression ledger, the system rules, and the "
+        "enemy ladder in agreement with them, without cancelling the "
+        "prices and limits the reference names.\n"
+        "- Events and chronology from the reference are canon: framework "
+        "beats (catalyst, midpoint, all_is_lost, etc.) may rest on them, "
+        "and the hero may take part in them or witness them.\n"
+        "- Do not attribute actions the reference does not allow to "
+        "characters from it, and do not shift the events it names in "
+        "time. The protagonist, unless the reference sets them, is a new "
+        "fictional character (for litrpg — a player, for realrpg — a "
+        "person in a world with the System).\n"
+        "- The resulting bible is the plot canon; the reference seeds "
+        "the stages, it does not replace them."
+    )},
+    # Бояръ-анимэ: мир боярских родов — канон для персонажей, ступеней
+    # дара, лестницы эскалации и узлов давления.
+    "boyar": {"ru": (
+        "\n\n━━━ СПРАВОЧНИК МИРА (era_kb) — посевной материал ━━━\n"
+        "Во входных данных есть input.era_kb — справка пользователя о "
+        "мире бояръ-анимэ (рода и дома, дар и его ступени, закон рода, "
+        "разломы).\n"
+        "- Персонажи, рода, школы, фракции и события, названные в "
+        "справке, — канон мира, их можно и нужно использовать в книге. "
+        "Персонажей из справки включай в общий массив со своими id "
+        "наравне с новыми; имена, ступени, способности и отношения "
+        "согласуй со справкой.\n"
+        "- Закон рода, ступени дара и устройство разломов из справки — "
+        "канон: лестницу эскалации и узлы давления строй в согласии с "
+        "ними, не отменяя названных в справке цен и запретов.\n"
+        "- События и хронология из справки — канон: вехи каркаса "
+        "(catalyst, midpoint, all_is_lost и другие) могут опираться на "
+        "них, а герой может быть их участником или свидетелем.\n"
+        "- Не приписывай персонажам из справки поступков, которых "
+        "справка не допускает, и не сдвигай названные в ней события во "
+        "времени. Главный герой, если справка его не задаёт, — новый "
+        "вымышленный персонаж на пути воина.\n"
+        "- Построенная библия — канон сюжета; справка не заменяет "
+        "стадии, а засевает их."
+    ), "en": (
+        "\n\n━━━ WORLD REFERENCE (era_kb) — story seed material ━━━\n"
+        "The input contains input.era_kb — the user's reference for the "
+        "boyar-anime world (clans and houses, the gift and its steps, "
+        "clan law, rifts).\n"
+        "- Characters, clans, schools, factions, and events named in the "
+        "reference are world canon; use them in the book. Include "
+        "characters from the reference in the same array with their own "
+        "ids alongside new ones; align their names, steps, abilities, "
+        "and relationships with the reference.\n"
+        "- Clan law, the steps of the gift, and the rifts from the "
+        "reference are canon: build the escalation ladder and the "
+        "pressure nodes in agreement with them, without cancelling the "
+        "prices and prohibitions the reference names.\n"
+        "- Events and chronology from the reference are canon: framework "
+        "beats (catalyst, midpoint, all_is_lost, etc.) may rest on them, "
+        "and the hero may take part in them or witness them.\n"
+        "- Do not attribute actions the reference does not allow to "
+        "characters from it, and do not shift the events it names in "
+        "time. The protagonist, unless the reference sets them, is a new "
+        "fictional character on the warrior's path.\n"
+        "- The resulting bible is the plot canon; the reference seeds "
+        "the stages, it does not replace them."
+    )},
 }
 
 
@@ -79,7 +224,8 @@ def _era_kb_rule() -> str:
     if not kb:
         return ""
     lang = prompt_loader.current_language()
-    return _ERA_KB_PLOT_RULES.get(lang, _ERA_KB_PLOT_RULES["ru"])
+    rules = _ERA_KB_PLOT_RULES[era_kb_kind(db.get_project())]
+    return rules.get(lang, rules["ru"])
 
 
 # Правило слоёв локаций для попаданца: активируется для ЛЮБОГО режима,
@@ -194,6 +340,8 @@ def _project_block(project: dict) -> dict:
         "tone":          project.get("tone") or "",
         "language":      project.get("language") or "ru",
         "rpg_mode":      project.get("rpg_mode") or "none",
+        "plot_structure": ("hero_journey"
+                           if plot_structure.is_hero_journey(project) else "stc"),
     }
 
 
@@ -277,6 +425,29 @@ def story_structure_fn(ctx: dict) -> dict:
     fmt_key = project.get("book_format") or config.DEFAULT_BOOK_FORMAT
     fmt = config.BOOK_FORMATS.get(fmt_key, config.BOOK_FORMATS[config.DEFAULT_BOOK_FORMAT])
     rule = _era_kb_rule()
+    hj = plot_structure.is_hero_journey(project)
+    book_spec = {
+        "format":               fmt_key,
+        "format_label":         fmt["label"],
+        "total_length_estimate": fmt["chars_default"],
+        "chars_min":            fmt["chars_min"],
+        "chars_max":            fmt["chars_max"],
+        "chapters_min":         fmt["chapters_min"],
+        "chapters_max":         fmt["chapters_max"],
+        "chapters_default":     fmt["chapters_default"],
+        "chapter_word_target":  fmt["words_per_chapter"],
+        "rpg_mode":             project.get("rpg_mode") or "none",
+    }
+    # «Путешествие героя»: вместо битов Save the Cat — обязательные стадии
+    if hj:
+        book_spec["required_story_stages"] = list(plot_structure.HERO_JOURNEY_KEYS)
+    else:
+        book_spec["required_story_beats"] = [
+            "opening_image", "theme_stated", "setup", "catalyst",
+            "debate", "break_into_two", "b_story", "fun_and_games",
+            "midpoint", "bad_guys_close_in", "all_is_lost",
+            "dark_night", "break_into_three", "finale", "final_image",
+        ]
 
     payload = {
         "task": "story_structure",
@@ -288,24 +459,7 @@ def story_structure_fn(ctx: dict) -> dict:
             "relations":   b.get("relations") or {},
             "conflicts":   b.get("conflicts") or {},
             "secrets":     b.get("secrets") or {},
-            "book_spec": {
-                "format":               fmt_key,
-                "format_label":         fmt["label"],
-                "total_length_estimate": fmt["chars_default"],
-                "chars_min":            fmt["chars_min"],
-                "chars_max":            fmt["chars_max"],
-                "chapters_min":         fmt["chapters_min"],
-                "chapters_max":         fmt["chapters_max"],
-                "chapters_default":     fmt["chapters_default"],
-                "chapter_word_target":  fmt["words_per_chapter"],
-                "rpg_mode":             project.get("rpg_mode") or "none",
-                "required_story_beats": [
-                    "opening_image", "theme_stated", "setup", "catalyst",
-                    "debate", "break_into_two", "b_story", "fun_and_games",
-                    "midpoint", "bad_guys_close_in", "all_is_lost",
-                    "dark_night", "break_into_three", "finale", "final_image",
-                ],
-            },
+            "book_spec":   book_spec,
         },
     }
     return _call(_system_prompt("story_structure") + rule, payload,
@@ -552,9 +706,16 @@ def _chapter_outline_chunked(system: str, payload: dict, ctx: dict,
         batch_errors: list[str] = []
         for attempt in (1, 2):
             try:
-                data = _call(system, batch_payload, max_tokens=12000,
+                # Бюджет вывода — на главу, а не на пакет: жанровой план
+                # (Бояръ-анимэ: каркас, ставки, стороны узла) выходит ~5 тыс.
+                # знаков на главу, и пять глав не влезали в прежние 12000 —
+                # JSON обрывался, попытка уходила впустую без объяснения
+                data = _call(system, batch_payload,
+                             max_tokens=max(12000, OUTLINE_TOKENS_PER_CHAPTER * n_ch),
                              prev_errors=stage_errors or batch_errors)
-            except Exception:
+            except Exception as ex:
+                _log.warning("chapter_outline (пакет %d..%d), попытка %d: %s: %s",
+                             start, end, attempt, type(ex).__name__, str(ex)[:300])
                 if attempt == 2:
                     raise
                 continue
@@ -562,7 +723,10 @@ def _chapter_outline_chunked(system: str, payload: dict, ctx: dict,
             # чтобы не тратить ретрай на арифметический промах модели
             validator.sanitize_chapter_outline(data, ctx["bible"])
             batch_errors = _validate_batch(data, start, end)
-            if not batch_errors:
+            if batch_errors:
+                _log.warning("chapter_outline (пакет %d..%d), попытка %d не принята: %s",
+                             start, end, attempt, "; ".join(batch_errors)[:400])
+            else:
                 break
         if data is None or batch_errors:
             raise RuntimeError(
