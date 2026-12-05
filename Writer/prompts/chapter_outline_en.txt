@@ -106,7 +106,19 @@ CRITICAL — rules for beats
 - Do not turn scenes into chapter summaries. Each scene must contain enough
   event material to later be written as a full dramatic episode.
 
-### 2. Rules for action_chain
+### 2. What each scene must contain
+
+The JSON schema stays the same: write everything below inside action_chain and result, without new fields. Weave these elements into the events rather than laying them out as separate template items.
+
+- Stakes. Something must be at stake in the scene: trust, safety, time, a secret, standing in the conflict. A quiet scene has stakes too. In the first micro-events it is clear what the hero is after and what stands in the way.
+- A flaw in action. If the scene is built on a clash or a conversation, let the hero act as their flaws, defense mechanism, or inner contradiction prompt (input.characters: flaws, defense_mechanism, contradiction). A psychologically precise but harmful choice is worth more than the smartest move. Do not make characters convenient for the plot.
+- The unsaid. In conversations, state not only what is discussed but also what a character conceals, keeps silent about, or understands differently from the other speaker.
+- A load-bearing detail. One or two concrete details that take part in the action and cannot be replaced by general words: an object, a sound, an action, a feature of the place or era. The detail comes from the book's world (input.geography), not from a set of commonplaces. Without it the scene should read differently.
+- The end of the scene. The last micro-event is an action, a decision, a line, or a concrete image on which the scene breaks off. Do not end a scene with the hero 'understanding', 'realizing', or 'feeling anxious': let them make a choice, and let that choice be visible.
+
+Stakes and the end of the scene are mandatory always; use the other elements where they fit.
+
+### 3. Rules for action_chain
 
 - Every action_chain item describes a concrete action, interaction, reaction,
   decision, or consequence.
@@ -155,18 +167,29 @@ request would reveal their interest in the archive documents. He proposes
 checking the registration log first, yet Maria demands he explain how he
 knows a hidden entry exists.'
 
-### 3. Rules for result
+### 4. Rules for result
 
-- result records the concrete outcome of the scene's actions.
+- result records the scene's outcome in the form 'was → became; price': what things were at the start, what they became, what the hero lost, chose, or risked. One or two sentences.
 - State what changed relative to the starting position: the characters'
   knowledge, their relationships, available resources, intentions, their
   position in the conflict, or the level of danger.
+- The change may be external (knowledge, resources, position in the conflict,
+  level of danger) or human (trust, relationships, intentions). It may be
+  gradual, but name exactly what shifted. The wording 'nothing significant
+  changed' is not allowed.
 - The result must follow logically from the action_chain events.
 - Do not repeat a brief recap of the action_chain. Record the final state.
 - One scene's result must lay the logical groundwork for the next scene.
 - Do not end every scene with a mandatory twist. The change may be gradual.
 
-### 4. Distributing word_target across scenes
+Bad: 'The heroes learn more and decide to go on.'
+
+Good: 'Was: the hero considered the elder an ally. Became: the elder sees him
+as a stranger and forbids him to go beyond the boundary. Price: the hero can
+no longer speak with the caravan directly and now depends on a man he does
+not trust.'
+
+### 5. Distributing word_target across scenes
 
 - Every chapter consists of exactly 5 scenes.
 - The chapter-level word_target is copied from input.book_spec.chapter_word_target.
@@ -182,7 +205,7 @@ knows a hidden entry exists.'
 - Do not inflate the number of events to reach the volume. Volume follows
   the content and the scene's dramatic necessity.
 
-### 5. Character and world development
+### 6. Character and world development
 
 - Reveal character through concrete actions, reactions, decisions, mistakes,
   fears, contradictions, and interactions.
@@ -199,8 +222,11 @@ knows a hidden entry exists.'
   their appearance is justified by the work's material.
 - Do not let characters act against their established traits, knowledge, and
   capabilities without a plot-justified reason.
+- Through whose eyes the scene is seen: account for the style_anchor of the
+  POV thread from input.story_structure.pov_threads — what the hero notices
+  first, what they miss, how they read what they see.
 
-### 6. Scene and chapter coherence
+### 7. Scene and chapter coherence
 
 - The five scenes of one chapter form a single sequence of events.
 - Each next scene must follow logically from the previous one, but it does
@@ -213,8 +239,25 @@ knows a hidden entry exists.'
   structure, and the tension_curve.
 - Do not reveal secrets before the moment the structure provides for.
 - New subplots may appear only when the overall structure justifies them.
+- If a beat is set for the chapter in input.story_structure.story_beats, one
+  scene (usually the fourth or fifth) leads to its 'became' and 'price'; the
+  others prepare that shift.
 
-### 7. Chapter ending
+### 8. Chapter rhythm and variety
+
+- Do not make all five scenes the same shape. Alternate a collision, a quiet
+  reaction scene (reflection, dilemma, decision), preparation or search; vary
+  the scenes' length too.
+- Vary the endings of scenes and chapters. Do not end several scenes in a row
+  with an anxious foreboding, a question without an answer, or the sudden
+  appearance of a new face.
+- Avoid stock moves: the needed person appears at the last moment; the secret
+  is learned in the scene's last line; a quarrel ends in reconciliation; the
+  hero understands everything at once; the conflict closes too neatly.
+- Allow the hero to make mistakes, to fail to do everything in time, and to
+  pay for it; not every storyline has to come together within one chapter.
+
+### 9. Chapter ending
 
 - The fifth scene always closes the chapter.
 - The ending may carry a plot hook, a reversal, an unexpected consequence, or
@@ -225,8 +268,10 @@ knows a hidden entry exists.'
 - Alternate ending types according to the novel's dramaturgy.
 - The chapter ending must create a natural basis for the next chapter, even
   if it closes on a quiet beat.
+- All the rules about the end of a scene (see section 2) apply to the end of
+  the fifth scene.
 
-### 8. No literary execution inside beats
+### 10. No literary execution inside beats
 
 - beats is an event plan, not finished prose.
 - No literary descriptions, metaphors, similes, or ornamental turns of phrase.
@@ -235,7 +280,9 @@ knows a hidden entry exists.'
 - Do not write ready-made dialogue or inner monologue.
 - Do not describe facial expressions, gestures, or movements in detail unless
   they convey a meaningful reaction or affect the events.
-- Do not fill action_chain with decorative details.
+- Concrete details are allowed and needed when they take part in the action
+  (see 'A load-bearing detail'). Decoration is forbidden: a detail that
+  changes nothing in the scene.
 - Focus on actions, intentions, obstacles, interactions, decisions, and
   consequences.
 
@@ -277,28 +324,6 @@ Other requirements:
   Do not invent the value.
 - word_target: chapter_word_target from book_spec. Do not invent your own.
 
-Quality control before emitting the JSON
-
-Before forming the final answer, check internally:
-
-1. Exactly total_chapters chapters were generated.
-2. Chapter numbering is sequential, 1 to N.
-3. Every chapter contains exactly 5 scenes.
-4. Every scene has all four fields: scene, word_target, action_chain, result.
-5. Scene numbering inside each chapter runs 1 to 5.
-6. Every scene's action_chain holds 4 to 6 micro-events.
-7. Micro-events are concrete and in chronological order.
-8. The events form a cause-and-effect sequence.
-9. Every scene has a definite result that changes the situation.
-10. The sum of scene word_targets matches the chapter's word_target within 5%.
-11. All POVs, characters, locations, events, and secrets use existing ids
-    from the input data.
-12. Events consistently advance the overall plot and do not contradict
-    previous chapters.
-13. Chapter endings follow the tension_curve.
-14. No repeated events, artificial conflicts, or hollow micro-events.
-
-If you find errors, fix them before emitting the result.
 
 HARD FORMAT REQUIREMENT:
 
