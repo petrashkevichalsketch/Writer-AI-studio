@@ -40,7 +40,7 @@ STATIC_VERSION = "0.3.5-outline-export"
 
 # Версия приложения: футер и сверка с релизами GitHub (кнопка
 # «Проверить обновления» в Настройках). Меняется руками при релизе.
-APP_VERSION = "0.6.7"
+APP_VERSION = "0.7"
 
 # ─── Уровни автономии ───────────────────────────────────────────
 AUTONOMY_LEVELS = ("assisted", "supervised", "autonomous")
@@ -299,18 +299,22 @@ DEFAULT_BOOK_FORMAT = "novel"
 # трактуется как жанр игрового мира/Системы, «Место и эпоха» — основная
 # локация книги (для litrpg — мир игры), «Начальная локация» — слой
 # реальности, где живёт герой.
-RPG_MODES = ("none", "litrpg", "realrpg")
+# boyar — в этом же списке, но не RPG: режим «Бояръ-анимэ» (см.
+# BOYAR_MODES ниже); RPG-проверки валидатора к нему не применяются.
+RPG_MODES = ("none", "litrpg", "realrpg", "boyar")
 
 RPG_MODE_LABELS = {
     "none":    "1 — Обычный (текущие промпты)",
     "litrpg":  "2 — ЛитРПГ",
     "realrpg": "3 — РеалРПГ",
+    "boyar":   "4 — Бояръ-анимэ (русская адаптация уся)",
 }
 
 RPG_MODE_LABELS_EN = {
     "none":    "1 — Standard (default prompts)",
     "litrpg":  "2 — LitRPG",
     "realrpg": "3 — RealRPG",
+    "boyar":   "4 — Boyar Anime (Russian wuxia adaptation)",
 }
 
 # Стадии, промпты которых заменяются в RPG-режиме: Фаза 1 строит
@@ -352,12 +356,73 @@ HIST_PROMPT_STAGES = (
     "secrets", "consistency_audit",
 )
 
+# ─── Режим «Бояръ-анимэ» (жанровый модификатор в том же списке) ──
+# boyar — русская адаптация уся: путь воина в мире боярских родов.
+# Промпты заменяются на жанровые *_boyar.txt на тех же 15 стадиях,
+# что и в RPG-режиме. Схемы JSON остаются базовыми (в структуре и
+# плане глав добавлены необязательные жанровые поля), поэтому
+# RPG-проверки валидатора на этот режим не действуют: они включаются
+# только полем rpg_mode в ответе модели, а жанровые промпты его
+# не требуют.
+BOYAR_MODES = ("boyar",)
+BOYAR_PROMPT_STAGES = RPG_PROMPT_STAGES
+
+# Какие файлы подставлять по режиму проекта: (поле проекта, значения
+# режима, суффикс файлов, стадии). Порядок строк — приоритет подмены:
+# жанровые промпты сильнее исторической прозы. Этой таблицей пользуются
+# prompt_loader.get_prompt и pipeline.questions — при добавлении режима
+# достаточно завести строку здесь и файлы <стадия><суффикс>.txt.
+GENRE_PROMPT_SETS = (
+    ("rpg_mode", ("litrpg", "realrpg"), "_rpg", RPG_PROMPT_STAGES),
+    ("rpg_mode", BOYAR_MODES, "_boyar", BOYAR_PROMPT_STAGES),
+    ("hist_mode", ("historical",), "_hist", HIST_PROMPT_STAGES),
+)
+
+# Каркас сюжета обычного жанрового режима (выбран на первой странице):
+# 'stc' — 15 битов Save the Cat (базовые промпты), 'hero_journey' —
+# 12 стадий «Путешествия героя» (файлы <стадия>_hj.txt). Жанровые режимы
+# приносят свой каркас — для них поле не действует.
+PLOT_STRUCTURES = ("stc", "hero_journey")
+PLOT_STRUCTURE_LABELS = {
+    "stc":          "Спасти кота",
+    "hero_journey": "Путешествие героя",
+}
+PLOT_STRUCTURE_LABELS_EN = {
+    "stc":          "Save the Cat",
+    "hero_journey": "Hero's Journey",
+}
+PLOT_PROMPT_STAGES = ("story_structure", "chapter_outline")
+HERO_JOURNEY_PROMPT_SUFFIX = "_hj"
+
 # ─── База знаний мира/эпохи (era_kb) ────────────────────────────
-# Справка пользователя о реальном периоде/месте/вселенной (не сюжет).
+# Справка пользователя о мире книги: реальном периоде, вымышленном
+# сеттинге или мире игры/Системы — зависит от режима (era_kb_kind).
 # Инъектируется в payload мировых стадий Фазы 1 целиком — без
 # эмбеддингов и поиска: справка влезает в контекст сильных моделей.
 # Лимит — защита payload'а от раздувания; лишнее обрезается.
 ERA_KB_MAX_CHARS = 60000
+
+# Как трактовать справку. Передача справки в стадии от режима не
+# зависит; режим задаёт только формулировку правила в системном
+# промпте. Приоритет тот же, что у подмены промптов: rpg_mode >
+# hist_mode.
+ERA_KB_KINDS = ("world", "rpg", "hist", "boyar")
+
+
+def era_kb_kind(project: dict) -> str:
+    """world — вымышленный мир (канон сеттинга); rpg — мир игры/Системы
+    (справка распределяется по слоям); hist — реальная эпоха; boyar —
+    мир боярских родов (рода, дар и ступени, закон рода, разломы)."""
+    project = project or {}
+    rpg = project.get("rpg_mode") or "none"
+    if rpg in BOYAR_MODES:
+        return "boyar"
+    if rpg in RPG_MODES and rpg != "none":
+        return "rpg"
+    hist = project.get("hist_mode") or "none"
+    if hist in HIST_MODES and hist != "none":
+        return "hist"
+    return "world"
 
 # ─── Провайдеры LLM для селектора на странице настроек ──────────
 # Базовый набор (OpenAI-совместимые): (id, подпись, base_url).
@@ -385,7 +450,8 @@ DEFAULTS = {
     "ui_language":        "ru",
     # Пусто = целевой объём главы берётся из формата книги проекта
     "chapter_words":      "",
-    "chapter_max_tokens": "12000",
+    # Потолок вывода обычной модели (все её стадии и главы); 0 = без лимита
+    "chapter_max_tokens": "128000",
     "enable_thinking":    "false",
     # Уровень размышлений Gemini 4 (thinking_level): low/medium/high,
     # xhigh — только Hydrogen/Neon. medium = дефолт провайдера, параметр
@@ -399,7 +465,7 @@ DEFAULTS = {
     "strong_llm_base_url":   "",
     "strong_llm_api_token":  "",
     "strong_llm_model_name": "",
-    "strong_max_tokens":     "32000",
+    "strong_max_tokens":     "128000",
     "strong_enable_thinking": "false",
     # Усилие Opus 5.5 (output_config.effort): low/medium/high/xhigh/max.
     # medium = дефолт провайдера, параметр не отправляется. Применяется,

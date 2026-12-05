@@ -1380,6 +1380,10 @@ def sanitize_story_structure(payload: Any) -> None:
     Монотонность power и позицию просадки не трогаем — это
     драматургия, её модель правит по prev_errors. Для не-RPG payload
     — no-op."""
+    from plot_structure import derive_story_beats
+    # «Путешествие героя»: биты Save the Cat достраиваются из стадий
+    # до проверки — новых отбраковок нет
+    derive_story_beats(payload)
     if not isinstance(payload, dict) or not payload.get("rpg_mode"):
         return
     n = payload.get("total_chapters")

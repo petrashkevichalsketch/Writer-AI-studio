@@ -280,6 +280,15 @@ def init() -> None:
                 "TEXT NOT NULL DEFAULT ''"
             )
 
+        # ── Миграция: каркас сюжета (stc / hero_journey), фиксируется
+        # при создании проекта; 'stc' — биты Save the Cat
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(project)").fetchall()}
+        if "plot_structure" not in cols:
+            c.execute(
+                "ALTER TABLE project ADD COLUMN plot_structure "
+                "TEXT NOT NULL DEFAULT 'stc'"
+            )
+
         # ── Миграция: добавить qa_json в chapters, если ещё нет
         cols_ch = {r["name"] for r in c.execute("PRAGMA table_info(chapters)").fetchall()}
         if "qa_json" not in cols_ch:
@@ -350,16 +359,19 @@ def create_project(theme: str, genre: str, setting: str,
                    language: str = "ru",
                    rpg_mode: str = "none",
                    hist_mode: str = "none",
-                   start_setting: str = "") -> int:
+                   start_setting: str = "",
+                   plot_structure: str = "stc") -> int:
     with conn() as c:
         cur = c.execute(
             """INSERT INTO project(theme, genre, setting, start_setting,
                                    conflict, tone, created_at,
                                    autonomy_level, book_format,
-                                   language, rpg_mode, hist_mode)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                   language, rpg_mode, hist_mode,
+                                   plot_structure)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (theme, genre, setting, start_setting, conflict, tone, now(),
-             autonomy, book_format, language, rpg_mode, hist_mode),
+             autonomy, book_format, language, rpg_mode, hist_mode,
+             plot_structure),
         )
         return cur.lastrowid
 
@@ -647,23 +659,29 @@ PRESERVE_TABLES = ("settings",)
 def wipe() -> None:
     """Полный сброс проекта: чистим всё, кроме settings.
     Файл book.db не удаляем — на Windows его может держать
-    другая сессия SQLite."""
+    другая сессия SQLite.
+    Исключение — справка мира (era_kb): она переживает пересоздание
+    проекта, набирать её на эпоху заново каждый раз мучительно.
+    Специальная очистка — кнопка «Очистить» в окне справочника."""
+    era_kb = get_era_kb()
     tables = [t for t in ALL_TABLES if t not in PRESERVE_TABLES]
     with conn() as c:
         c.execute("PRAGMA foreign_keys = OFF")
         for t in tables:
             c.execute(f"DELETE FROM {t}")
-        
+
         # Сбрасываем флаги утверждения, иначе они остаются от старой книги
         c.execute(
             "DELETE FROM settings WHERE key IN "
             "('world_approved', 'characters_approved', 'outline_approved', "
             "'world_approved_at', 'characters_approved_at', 'outline_approved_at')"
         )
-        
+
         c.execute("DELETE FROM sqlite_sequence WHERE name='project'")
         c.execute("PRAGMA foreign_keys = ON")
     init()
+    if era_kb:
+        save_era_kb(era_kb)
 
 # ────────────────────────────────────────────────────────────────
 # Одиночный set_setting
@@ -950,7 +968,8 @@ def get_book_meta(key: str) -> Optional[dict]:
 # ────────────────────────────────────────────────────────────────
 # База знаний мира/эпохи (era_kb): справка пользователя о реальном
 # периоде/месте/вселенной. Инъектируется в мировые стадии Фазы 1.
-# Хранится в book_meta — чистится wipe() вместе с проектом.
+# Хранится в book_meta, но переживает wipe() — создаётся проект заново,
+# справка эпохи сохраняется (снимается только кнопкой «Очистить»).
 # ────────────────────────────────────────────────────────────────
 
 def save_era_kb(text: str) -> None:

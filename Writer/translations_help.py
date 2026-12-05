@@ -338,9 +338,9 @@ STRINGS = {
         "— optional. Fill it in when the hero starts in another place or time: for LitRPG — the real world they live in ('modern Moscow'), for a displaced hero — where they came from ('Moscow, 2024'). Leave empty for ordinary books.",
     "6. Язык книги": "6. Book language",
     "— русский или английский.": "— Russian or English.",
-    "7. Режим RPG (модификатор)": "7. RPG mode (modifier)",
-    "— Обычный / ЛитРПГ / РеалРПГ. Заменяет промпты всех стадий на жанровые: прокачка с ценой, лестница врагов, кривые силы и угрозы. Фиксируется при создании проекта. Подробно —":
-        "— Standard / LitRPG / RealRPG. Replaces every stage's prompts with genre ones: paid progression, the enemy ladder, power and threat curves. Fixed at project creation. Details —",
+    "7. Жанровый режим (модификатор)": "7. Genre mode (modifier)",
+    "— Обычный / ЛитРПГ / РеалРПГ / Бояръ-анимэ. Заменяет промпты всех стадий на жанровые: в ЛитРПГ и РеалРПГ — прокачка с ценой, лестница врагов, кривые силы и угрозы; в Бояръ-анимэ — рост по ступеням дара и статуса, лестница эскалации и узлы давления. Фиксируется при создании проекта. Подробно —":
+        "— Standard / LitRPG / RealRPG / Boyar Anime. Replaces every stage's prompts with genre ones: in LitRPG and RealRPG — paid progression, the enemy ladder, power and threat curves; in Boyar Anime — growth through the steps of the gift and of status, the escalation ladder and pressure nodes. Fixed at project creation. Details —",
     "Реальные события и лица из справки входят в книгу":
         "Real events and people from the reference enter the book",
     "— хроника становится историей мира; князь, воевода или купец из справки становятся персонажами со своими настоящими должностями и деяниями, а события из справки могут стать вехами сюжета (catalyst, midpoint, all_is_lost). Герой-попаданец остаётся вымышленным; реальным лицам не приписываются вымышленные ключевые поступки сверх источника, а их реальные деяния не сдвигаются во времени.":
@@ -355,7 +355,7 @@ STRINGS = {
     "в разделе базы знаний": "in the knowledge base section",
     "— необязательная справка: вставьте текст о мире или эпохе — факты будут приоритетнее догадок модели, а реальные события и лица войдут в лор и сюжет. Подробно —":
         "— an optional reference: paste text about the world or era — facts from it take priority over the model's guesses, and real events and people enter the lore and the plot. Details —",
-    "Режимы: RPG и историческая": "Modes: RPG and historical",
+    "«Режимы: жанровые и историческая»": "“Modes: genre and historical”",
     "База знаний мира": "World knowledge base",
     "5. Тональность": "5. Tone",
     "— необязательная справка: вставьте текст о мире или эпохе, и факты из него будут приоритетнее догадок модели. Подробно —":
@@ -367,10 +367,10 @@ STRINGS = {
         "— an optional reference: paste text about the world or era — excerpts from a local-history book, a reference, a wiki for an existing universe — and save. Limit: 60000 characters.",
 
     # ── Режимы книги: RPG и историческая проза
-    "Режимы книги: RPG и историческая проза":
-        "Book modes: RPG and historical prose",
-    "Два модификатора на главной странице меняют то, как строится мир. Режим фиксируется при создании проекта и не комбинируются: при выбранном RPG-режиме действует он.":
-        "Two modifiers on the start page change how the world is built. A mode is fixed at project creation and the modes do not combine: if an RPG mode is selected, it takes precedence.",
+    "Режимы книги: жанровые и историческая проза":
+        "Book modes: genre and historical prose",
+    "Два модификатора на главной странице меняют то, как строится мир. Режим фиксируется при создании проекта и не комбинируются: при выбранном жанровом режиме (ЛитРПГ, РеалРПГ, Бояръ-анимэ) действует он.":
+        "Two modifiers on the start page change how the world is built. A mode is fixed at project creation and the modes do not combine: if a genre mode is selected (LitRPG, RealRPG, Boyar Anime), it takes precedence.",
     "Режим RPG: ЛитРПГ и РеалРПГ": "RPG mode: LitRPG and RealRPG",
     "ЛитРПГ — двухслойный мир.": "LitRPG — a two-layer world.",
     "Слой «реальность» берётся из поля «Начальная локация» (где живёт герой), слой «игры» — из поля «Место и эпоха», а «Жанр» описывает игровой мир (например, «фэнтези» — магия, расы, данжи). В географии у каждой локации появляется пометка layer: reality|game; между слоями возможны переходы (например, клуб капсул → стартовая зона).":
@@ -382,6 +382,28 @@ STRINGS = {
         "All world-building stages, the structure, the chapter outline and scene generation run on genre prompts: the law of progression ('nothing for free'), the rule of three touches (skill gained → applied with a cost → decisive), the enemy ladder, continuous state of the mechanics, and system messages in one fixed form.",
     "Главу можно писать как одним вызовом, так и по-сценно — оба пути используют жанровые промпты.":
         "A chapter can be written in a single call or scene by scene — both paths use the genre prompts.",
+    "Режим «Бояръ-анимэ»": "Mode “Boyar Anime”",
+    "Каркас сюжета: «Спасти кота» и «Путешествие героя»": "Plot framework: “Save the Cat” and “Hero's Journey”",
+    "Переключатель вверху первой страницы задаёт каркас, по которому строится структура сюжета и план глав. «Спасти кота» — 15 битов, обычный каркас программы. «Путешествие героя» — 12 стадий пути героя: обычный мир, зов, отказ, наставник, порог, испытания, главное испытание, награда, дорога назад, возрождение, возвращение.":
+        "The switch at the top of the first page sets the framework used to build the plot structure and the chapter outline. “Save the Cat” is 15 beats, the program's standard framework. “Hero's Journey” is 12 stages of the hero's path: ordinary world, call, refusal, mentor, threshold, tests, ordeal, reward, road back, resurrection, return.",
+    "Действует только при жанровом режиме «Обычный» (с исторической прозой сочетается). Выбор фиксируется при создании проекта.":
+        "It works only with the “Normal” genre mode (it combines with historical prose). The choice is fixed at project creation.",
+    "В структуре сюжет записан стадиями; технические биты программа достраивает сама, чтобы план и главы строились как раньше. На экране структуры отображаются они.":
+        "In the structure the plot is recorded as stages; the program derives the technical beats itself, so the outline and chapters are built as before. The structure screen shows those beats.",
+    "Что это.": "What it is.",
+    "Русская адаптация уся: путь воина в мире боярских родов. Герой растёт по ступеням дара и статуса, и каждая ступень оплачивается временем, телом и долгом роду.":
+        "A Russian adaptation of wuxia: a warrior's path in a world of boyar clans. The hero grows through the steps of the gift and of status, and every step is paid for with time, the body, and a debt to the clan.",
+    "Мир.": "The world.",
+    "Рода и дома (честь, данное слово, закон рода, который ограничивает прямую силу), разломы и карантинные зоны, экзамены, смотрины и турниры, теневые фракции. Все мировые стадии, структура, план глав и писатели работают по жанровым промптам.":
+        "Clans and houses (honor, a given word, clan law that limits direct force), rifts and quarantine zones, exams, bride-shows and tournaments, shadow factions. All world-building stages, the structure, the chapter outline and the writers run on genre prompts.",
+    "Два каркаса напряжения.": "Two tension frameworks.",
+    "«Лестница эскалации»: каждый шаг вверх поднимает ставки и сужает манёвр героя. «Узел давления»: три-четыре стороны с разными целями там, где нельзя решить силой. Модель выбирает каркас для каждой главы и помечает его в плане (поле frame).":
+        "The “escalation ladder”: every step up raises the stakes and narrows the hero's room to maneuver. The “pressure node”: three or four sides with different goals where force cannot decide. The model picks a framework for each chapter and marks it in the plan (the frame field).",
+    "Поля плана.": "Plan fields.",
+    "У главы появляются цена успеха и внешнее давление, у сцены — стороны с интересами, внутреннее трение и то, что открывает победа. Поля необязательные и ничем не проверяются: валидатор план из-за них не блокирует.":
+        "A chapter gains the cost of success and external pressure; a scene gains the sides with their interests, the inner friction, and what the victory opens up. The fields are optional and unchecked: the validator never blocks a plan because of them.",
+    "«Жанр» остаётся жанром книги (приключения, детектив, драма) — тип сюжетной линии поверх жанрового каркаса. С «Исторической прозой» режим не сочетается: жанровые промпты сильнее.":
+        "“Genre” stays the book's genre (adventure, detective, drama) — the type of plot line over the genre framework. The mode does not combine with “Historical prose”: genre prompts take precedence.",
     "Режим исторической прозы": "Historical prose mode",
     "Мир эпохи из «Места и эпохи» (например, «Царицын, 1890 год») строится из":
         "The era world from 'Setting and era' (e.g., 'Tsaritsyn, 1890') is built from",
@@ -402,6 +424,8 @@ STRINGS = {
     "«Открыть справочник»": "'Open the reference'",
     "на главной странице (поле 9) открывает окно: вставьте текст о мире или эпохе — выдержки из краеведческой книги, справочника, вики по готовой вселенной — и сохраните. Лимит — 60000 знаков.":
         "button on the start page (field 9) opens a window: paste text about the world or era — excerpts from a local-history book, a reference, a wiki for an existing universe — and save. Limit: 60000 characters.",
+    "Справка работает во всех режимах: в обычном это канон вымышленного мира, в ЛитРПГ / РеалРПГ — лор игры, Системы и реальности героя, в исторической прозе — справка о реальной эпохе, в Бояръ-анимэ — рода, дар и его ступени, закон рода, разломы.":
+        "The reference works in every mode: in Standard mode it is the canon of a fictional world; in LitRPG / RealRPG it is the lore of the game, the System and the hero's reality; in historical prose it is a reference about the real era; in Boyar Anime it is the clans, the gift and its steps, clan law, and the rifts.",
     "Что происходит со справкой:": "What happens to the reference:",
     "Она целиком передаётся модели на": "It is passed to the model in full on",
     "всех мировых стадиях": "all world-building stages",

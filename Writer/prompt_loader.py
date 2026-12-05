@@ -9,7 +9,10 @@
 import db
 from pathlib import Path
 
-from config import RPG_MODES, RPG_PROMPT_STAGES, HIST_MODES, HIST_PROMPT_STAGES
+from config import (
+    GENRE_PROMPT_SETS, PLOT_PROMPT_STAGES, HERO_JOURNEY_PROMPT_SUFFIX,
+)
+from plot_structure import is_hero_journey
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
@@ -58,27 +61,28 @@ def json_syntax_rules() -> str:
 def get_prompt(stage_name: str) -> str:
     """Прочитать промпт этапа с учётом языка и режимов проекта.
 
-    Приоритет: 1) жанровый промпт *_rpg.txt, если проект создан в
-    режиме litrpg/realrpg и стадия подлежит подмене (файлы жанровые
-    и сами задают язык текста по input.project.language); 2) промпт
-    исторической прозы *_hist.txt — мир эпохи из «Места и эпохи»
-    собирается из знания модели, а не выдумывается; 3) EN-промпт для
-    англоязычного проекта; 4) русский оригинал (fallback).
-    Режимы не комбинируются: rpg_mode имеет приоритет над hist_mode.
+    Приоритет: 1) жанровый промпт по режиму проекта — *_rpg.txt для
+    ЛитРПГ / РеалРПГ и *_boyar.txt для «Бояръ-анимэ», если стадия
+    подлежит подмене (файлы жанровые и сами задают язык текста по
+    input.project.language); 2) промпт исторической прозы *_hist.txt —
+    мир эпохи из «Места и эпохи» собирается из знания модели, а не
+    выдумывается; 3) EN-промпт для англоязычного проекта; 4) русский
+    оригинал (fallback).
+    Режимы не комбинируются: порядок в config.GENRE_PROMPT_SETS.
     """
     project = db.get_project()
-    if (stage_name in RPG_PROMPT_STAGES
-            and project and project.get("rpg_mode") in RPG_MODES
-            and project["rpg_mode"] != "none"):
-        rpg_path = PROMPTS_DIR / f"{stage_name}_rpg.txt"
-        if rpg_path.exists():
-            return rpg_path.read_text(encoding="utf-8")
-    if (stage_name in HIST_PROMPT_STAGES
-            and project and project.get("hist_mode") in HIST_MODES
-            and project["hist_mode"] != "none"):
-        hist_path = PROMPTS_DIR / f"{stage_name}_hist.txt"
-        if hist_path.exists():
-            return hist_path.read_text(encoding="utf-8")
+    if project:
+        for field, modes, suffix, stages in GENRE_PROMPT_SETS:
+            if stage_name in stages and project.get(field) in modes:
+                genre_path = PROMPTS_DIR / f"{stage_name}{suffix}.txt"
+                if genre_path.exists():
+                    return genre_path.read_text(encoding="utf-8")
+    # Каркас «Путешествие героя» — только в обычном жанровом режиме;
+    # файл сам задаёт язык текста по input.project.language
+    if project and stage_name in PLOT_PROMPT_STAGES and is_hero_journey(project):
+        hj_path = PROMPTS_DIR / f"{stage_name}{HERO_JOURNEY_PROMPT_SUFFIX}.txt"
+        if hj_path.exists():
+            return hj_path.read_text(encoding="utf-8")
     suffix = "_en" if (project or {}).get("language", "ru") == "en" else ""
     path = PROMPTS_DIR / f"{stage_name}{suffix}.txt"
     if not path.exists():

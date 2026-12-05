@@ -1,6 +1,7 @@
 """OpenAI-совместимый адаптер к локальной LLM (Unsloth и др.)."""
 
 import json
+import logging
 import re
 from typing import Iterator, Optional
 from urllib.parse import urlparse
@@ -9,6 +10,8 @@ import httpx
 
 import db
 from translations import translate as _t
+
+_log = logging.getLogger("llm")
 
 
 class LLMError(RuntimeError):
@@ -124,10 +127,103 @@ def strong_model_label() -> str:
 
 
 def strong_max_tokens() -> int:
+    v = _setting_tokens("strong_max_tokens")
+    return v if v else DEFAULT_MAX_TOKENS
+
+
+# Потолок вывода по умолчанию — из Настроек, а не по стадиям
+DEFAULT_MAX_TOKENS = 128000
+# Служебные запросы (пинг модели) — единственные, кто сохраняет свой
+# маленький лимит
+_SERVICE_MAX_TOKENS = 256
+
+
+def _setting_tokens(key: str) -> Optional[int]:
+    """Потолок вывода из Настроек. 0 или пусто — потолка нет:
+    max_tokens не отправляется, сервер берёт свой максимум."""
+    raw = (db.get_setting(key) or "").strip()
+    if not raw:
+        return None
     try:
-        return max(4000, int(db.get_setting("strong_max_tokens") or 32000))
-    except (TypeError, ValueError):
-        return 32000
+        v = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_TOKENS
+    return v if v > 0 else None
+
+
+def _output_ceiling(profile: str) -> Optional[int]:
+    """Общий потолок вывода профиля: strong_max_tokens — для сильной
+    модели, chapter_max_tokens — для обычной (всех её стадий)."""
+    return _setting_tokens("strong_max_tokens" if profile == "strong"
+                           else "chapter_max_tokens")
+
+
+def _gen_param(profile: str, base_url: str, model: str) -> dict:
+    """Доп. параметр генерации вместо температуры — по имени модели.
+
+    Gemini 4: thinking_level (low/medium/high; xhigh — Hydrogen/Neon).
+    Opus 5.5: output_config.effort (low/medium/high/xhigh/max).
+    medium — дефолт провайдера, тогда параметр не отправляется:
+    облачные OpenAI-совместимые API отвечают 400 на неизвестное поле
+    (тот же принцип, что у chat_template_kwargs выше)."""
+    if _is_local(base_url):
+        return {}
+    mdl = (model or "").lower()
+    key = "strong_effort" if profile == "strong" else "thinking_level"
+    level = (db.get_setting(key) or "medium").strip().lower()
+    if not level or level == "medium":
+        return {}
+    if "opus" in mdl:
+        return {"output_config": {"effort": level}}
+    if "gemini-4" in mdl:
+        return {"thinking_level": level}
+    return {}
+
+
+# Ретрай после обрыва генерации в размышлениях (лимит токенов мышления
+# на стороне провайдера): следующий chat() принудительно занижает
+# уровень размышлений, чтобы ответ влез в лимит. Ставится ретраером
+# стадий (runner.py / pipeline_bridge.py) на одну попытку.
+_thinking_retry = False
+
+
+def set_thinking_retry(on: bool) -> None:
+    global _thinking_retry
+    _thinking_retry = bool(on)
+
+
+def thinking_truncated(message: str) -> bool:
+    """Похоже ли сообщение ошибки на обрыв генерации в размышлениях
+    (JSON не влез в лимит вывода — parse_json и недописанный ответ)."""
+    m = (message or "").lower()
+    return "оборван" in m or "truncated" in m
+
+
+def _retry_thinking_param(base_url: str, model: str) -> dict:
+    if _thinking_retry and not _is_local(base_url):
+        mdl = (model or "").lower()
+        if "opus" in mdl:
+            return {"output_config": {"effort": "low"}}
+        if "gemini-4" in mdl:
+            return {"thinking_level": "low"}
+    return {}
+
+
+def _log_cache_usage(usage) -> None:
+    """В app.log: попадание промпта в кэш Anthropic (cache_control).
+
+    Роутеры отдают нативные поля cache_creation_input_tokens /
+    cache_read_input_tokens либо OpenAI-style prompt_tokens_details."""
+    if not isinstance(usage, dict):
+        return
+    created = usage.get("cache_creation_input_tokens")
+    read = usage.get("cache_read_input_tokens")
+    if read is None:
+        details = usage.get("prompt_tokens_details")
+        if isinstance(details, dict):
+            read = details.get("cached_tokens")
+    if created or read:
+        _log.info("prompt cache: created=%s read=%s", created, read)
 
 
 def _headers(token: str) -> dict:
@@ -181,10 +277,20 @@ def chat(messages: list[dict],
         "temperature": temperature,
         "stream": stream,
     }
-    if max_tokens:
+    # Лимиты по стадиям не действуют ни в одном режиме: попрошёлковые
+    # числа (12000 на пакет плана, 5000 на сцену и т. п.) резали длинные
+    # ответы. Потолок один — из Настроек по профилю; 0/пусто = без лимита.
+    # Своё значение сохраняют только служебные запросы (пинг).
+    if max_tokens is not None and max_tokens <= _SERVICE_MAX_TOKENS:
         payload["max_tokens"] = max_tokens
+    else:
+        ceiling = _output_ceiling(profile)
+        if ceiling:
+            payload["max_tokens"] = ceiling
     if not thinking and _is_local(base):
         payload["chat_template_kwargs"] = {"enable_thinking": False}
+    payload.update(_gen_param(profile, base, mdl))
+    payload.update(_retry_thinking_param(base, mdl))
     payload.update(extra)
 
     if not stream:
@@ -192,7 +298,9 @@ def chat(messages: list[dict],
                        headers=_headers(token), json=payload, timeout=600)
         if r.status_code >= 400:
             raise LLMError(f"{r.status_code}: {r.text[:500]}")
-        msg = r.json()["choices"][0]["message"]
+        data = r.json()
+        _log_cache_usage(data.get("usage"))
+        msg = data["choices"][0]["message"]
         content = _strip_inline_think(msg.get("content") or "")
         if not content:
             content = (msg.get("reasoning_content")
@@ -221,6 +329,8 @@ def chat(messages: list[dict],
                     chunk = json.loads(line)
                 except json.JSONDecodeError:
                     continue
+                if chunk.get("usage"):
+                    _log_cache_usage(chunk["usage"])
                 delta = chunk.get("choices", [{}])[0].get("delta", {})
                 rd = delta.get("reasoning_content") or delta.get("reasoning")
                 if rd:

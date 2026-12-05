@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from plot_structure import story_stage_for_chapter
+
 
 def _project_block(project: dict) -> dict:
     return {
@@ -68,8 +70,14 @@ def _get_outline(bible: dict, num: int) -> dict | None:
 
 
 def _get_story_beat(bible: dict, num: int) -> dict | None:
-    """Возвращает Save the Cat бит, назначенный этой главе."""
+    """Возвращает Save the Cat бит, назначенный этой главе.
+
+    В «Путешествии героя» бит — техническое зеркало стадии; писателю
+    отдаём саму стадию (без имени бита Save the Cat)."""
     ss = bible.get("story_structure") or {}
+    stage = story_stage_for_chapter(ss, num)
+    if stage is not None:
+        return stage
     for b in ss.get("story_beats") or []:
         if isinstance(b, dict) and b.get("chapter") == num:
             return {
@@ -98,11 +106,34 @@ def _characters_by_ids(bible: dict, ids: list[str]) -> list[dict]:
 def _relations_for(bible: dict, ids: list[str]) -> list[dict]:
     rels = (bible.get("relations") or {}).get("relations") or []
     wanted = set(ids or [])
+    # Эволюция отношений из БД: анализатор патчит оси (trust += delta и
+    # т.д.), а сырая библия знает только стартовые значения — и часто
+    # вообще одну ось tension. Читаем текущие значения поверх библии,
+    # как _abilities_for читает способности.
+    import db
+    db_map: dict[tuple[str, str], dict] = {}
+    try:
+        with db.conn() as c:
+            rows = c.execute(
+                "SELECT from_char, to_char, trust, sympathy, "
+                "resentment, attraction, tension FROM relations").fetchall()
+        for r in rows:
+            db_map[(r["from_char"], r["to_char"])] = dict(r)
+    except Exception:
+        pass
     out = []
     for r in rels:
         if r.get("from") in wanted and r.get("to") in wanted:
             r2 = dict(r)
-            r2["ambivalence"] = _ambivalence_notes(r)
+            pair = db_map.get((r.get("from"), r.get("to")))
+            if pair:
+                for axis in ("trust", "sympathy", "resentment",
+                             "attraction", "tension"):
+                    v = pair.get(axis)
+                    if isinstance(v, (int, float)) and v:
+                        r2[axis] = int(v)
+            # амбивалентность считаем по слитым значениям, не по t₀
+            r2["ambivalence"] = _ambivalence_notes(r2)
             out.append(r2)
     return out
 
@@ -190,36 +221,75 @@ def _find_location(bible: dict, loc_id: str) -> dict | None:
     return None
 
 
-def _recent_events(bible: dict, num: int, limit: int = 10) -> list[dict]:
-    """Последние N событий из ПРЕДЫДУЩИХ ГЛАВ (не из истории мира).
-    Если таких меньше 3 — добираем событиями из истории мира."""
+def _knowledge_for(chars: list[dict]) -> dict:
+    """Факты, узнанные персонажами в написанных главах (knowledge_gained
+    патчей). Библия хранит только стартовое знание карточки; наработанное
+    живёт в БД и без этого блока писателю не видно — он будет играть
+    персонажей, не знающими того, что они уже узнали."""
+    import db
+    if not chars:
+        return {}
+    ids = [c.get("id") for c in chars if c.get("id")]
+    if not ids:
+        return {}
+    placeholders = ",".join("?" * len(ids))
+    try:
+        with db.conn() as c:
+            rows = c.execute(
+                f"SELECT id, knowledge_json FROM characters "
+                f"WHERE id IN ({placeholders})", ids).fetchall()
+    except Exception:
+        return {}
+    out = {}
+    for r in rows:
+        try:
+            facts = json.loads(r["knowledge_json"] or "[]")
+        except Exception:
+            continue
+        facts = [f.strip() for f in facts
+                 if isinstance(f, str) and f.strip()]
+        if facts:
+            out[r["id"]] = facts
+    return out
+
+
+def _recent_events(num: int, limit: int = 10) -> list[dict]:
+    """События ПРЕДЫДУЩИХ ГЛАВ. История мира сюда не подмешивается:
+    события многолетней давности под ярлыком «предыдущих глав» модель
+    читает как недавний канон — они уходят в background_events."""
     import db
 
     chapter_events = db.get_recent_chapter_events(num, limit=limit)
-    if len(chapter_events) >= 3:
-        out = []
-        for ev in chapter_events:
-            try:
-                parts = json.loads(ev.get("participants_json") or "[]")
-            except Exception:
-                parts = []
-            out.append({
-                "id":           ev.get("id"),
-                "chapter":      ev.get("chapter_num"),
-                "type":         ev.get("type"),
-                "description":  ev.get("description"),
-                "participants": parts,
-            })
-        return out
+    out = []
+    for ev in chapter_events:
+        try:
+            parts = json.loads(ev.get("participants_json") or "[]")
+        except Exception:
+            parts = []
+        out.append({
+            "id":           ev.get("id"),
+            "chapter":      ev.get("chapter_num"),
+            "type":         ev.get("type"),
+            "description":  ev.get("description"),
+            "participants": parts,
+        })
+    return out
 
-    # fallback — история мира
+
+def _world_history_events(bible: dict, limit: int = 5) -> list[dict]:
+    """События истории мира (до начала романа) — отдельный фоновый блок
+    с ясной семантикой, чтобы модель не путала их с главами."""
     events = (bible.get("history") or {}).get("events") or []
     events = sorted(
         [e for e in events
          if isinstance(e, dict) and isinstance(e.get("year"), int)],
         key=lambda e: e["year"],
     )
-    return events[-limit:]
+    return [
+        {"id": e.get("id"), "year": e["year"],
+         "description": e.get("description")}
+        for e in events[-limit:]
+    ]
 
 
 def _relevant_lore(bible: dict, threshold: float = 0.5) -> dict:
@@ -241,29 +311,53 @@ def _relevant_lore(bible: dict, threshold: float = 0.5) -> dict:
     }
 
 
-def _active_secrets(bible: dict, num: int) -> list[dict]:
-    """Секреты, чей foreshadow_from ≤ num и reveal_at_chapter ≥ num."""
+def _secrets_view(bible: dict, num: int) -> tuple[list, list]:
+    """(активные, досрочно раскрытые).
+
+    Активные — плановое окно foreshadow_from ≤ num ≤ reveal_at_chapter.
+    Секрет с revealed_at_chapter в БД уже частично или полностью раскрыт
+    в предыдущих главах: требовать от писателя «не раскрывай» об уже
+    раскрытом — противоречие с каноном, поэтому он уходит в отдельный
+    блок already_revealed."""
+    import db
     ss = bible.get("story_structure") or {}
     schedule = {x.get("secret_id"): x for x in (ss.get("reveal_schedule") or [])}
     secrets = (bible.get("secrets") or {}).get("secrets") or []
 
-    out = []
+    revealed: dict = {}
+    try:
+        with db.conn() as c:
+            rows = c.execute(
+                "SELECT id, revealed_at_chapter FROM secrets "
+                "WHERE revealed_at_chapter IS NOT NULL").fetchall()
+        revealed = {r["id"]: r["revealed_at_chapter"] for r in rows}
+    except Exception:
+        pass
+
+    active, already = [], []
     for s in secrets:
         sid = s.get("id")
         sch = schedule.get(sid)
         if not sch:
             continue
+        if sid in revealed:
+            already.append({
+                "id": sid,
+                "truth": s.get("truth"),
+                "revealed_at_chapter": revealed[sid],
+            })
+            continue
         ff = sch.get("foreshadow_from", 1)
         rc = sch.get("reveal_at_chapter", 999)
         if ff <= num <= rc:
-            out.append({
+            active.append({
                 "id": sid,
                 "truth": s.get("truth"),
                 "reveal_at_chapter": rc,
                 "foreshadow_from": ff,
                 "reveal_priority": s.get("reveal_priority"),
             })
-    return out
+    return active, already
 
 
 def _prev_chapter_tail(bible: dict, num: int, max_chars: int = 2000) -> str:
@@ -322,21 +416,26 @@ def build_context(project: dict, bible: dict, num: int,
         "word_target": word_target,
         "story_beat": _get_story_beat(bible, num),
         "pov_style_anchor": _get_pov_style_anchor(bible, num),
+        "secrets_touched": outline.get("secrets_touched") or [],
     }
 
-    # Жанровые поля плана (RPG): прокидываются в блок chapter, чтобы
-    # писатель видел цели кривых и жанровые ссылки; у обычных проектов
-    # этих полей в плане нет — контекст остаётся прежним.
+    # Жанровые поля плана (RPG — цели кривых и жанровые ссылки;
+    # «Бояръ-анимэ» — каркас главы, ставка, цена успеха и внешнее
+    # давление): прокидываются в блок chapter, чтобы писатель их видел;
+    # у обычных проектов этих полей в плане нет — контекст остаётся
+    # прежним.
     ss = bible.get("story_structure") or {}
     if ss.get("rpg_mode"):
         chapter_block["rpg_mode"] = ss["rpg_mode"]
     for _k in ("power_target", "threat_target", "progression_refs",
-               "enemy_refs", "rules_touched", "cost_paid"):
+               "enemy_refs", "rules_touched", "cost_paid",
+               "frame", "stakes", "cost_of_success", "external_pressure"):
         if _k in outline:
             chapter_block[_k] = outline[_k]
     if qa_answers:
         chapter_block["user_answers"] = qa_answers
 
+    active_secrets, already_revealed = _secrets_view(bible, num)
     ctx = {
         "project":           _project_block(project),
         "chapter":           chapter_block,
@@ -344,12 +443,15 @@ def build_context(project: dict, bible: dict, num: int,
         "world_rules":       bible.get("world_rules") or {},
         "characters":        present_chars,
         "relations":         rels,
+        "knowledge_later":   _knowledge_for(present_chars),
         "abilities":         abilities_map,
         "pov_abilities":     abilities_map.get(pov_id, []),
-        "recent_events":     _recent_events(bible, num, limit=10),
+        "recent_events":     _recent_events(num, limit=10),
+        "background_events": _world_history_events(bible),
         "story_so_far":      _story_so_far(num),
         "relevant_lore":     _relevant_lore(bible, threshold=0.5),
-        "active_secrets":    _active_secrets(bible, num),
+        "active_secrets":    active_secrets,
+        "already_revealed":  already_revealed,
         "prev_chapter_tail": _prev_chapter_tail(bible, num, max_chars=2000),
     }
     if ss.get("rpg_mode"):

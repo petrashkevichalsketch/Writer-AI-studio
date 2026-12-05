@@ -54,7 +54,15 @@ _EN: dict[str, str] = {
     "6. Язык книги / Book Language": "6. Book Language",
     "Язык книги / Book Language": "Book Language",
     "Русский": "Russian",
-    "7. Режим RPG (модификатор жанра)": "7. RPG Mode (genre modifier)",
+    "7. Жанровый режим (модификатор)": "7. Genre mode (modifier)",
+    "Каркас сюжета: 15 битов «Спаси кота» или 12 стадий «Путешествия героя». Выбор фиксируется при создании проекта. Подробно — в Справке.":
+        "Plot framework: 15 Save the Cat beats or 12 Hero's Journey stages. The choice is fixed at project creation. Details — in Help.",
+    "Каркас выбирается только при жанровом режиме «Обычный»: ЛитРПГ и Бояръ-анимэ приносят свой каркас.":
+        "The framework is chosen only for the “Normal” genre mode: LitRPG and Boyar Anime bring their own.",
+    "Спасти кота": "Save the Cat",
+    "Путешествие героя": "Hero's Journey",
+    "15 битов": "15 beats",
+    "12 стадий": "12 stages",
     "Позиция 1 — текущее поведение и промпты. Позиции 2–3 (ЛитРПГ / РеалРПГ) заменяют промпты структуры, плана глав и сцен на жанровые: прокачка за счёт, лестница врагов, кривые силы и угрозы. Режим фиксируется при создании проекта.":
         "Position 1 — current behavior and prompts. Positions 2–3 (LitRPG / RealRPG) replace the structure, chapter outline and scene prompts with genre ones: paid progression, enemy ladder, power and threat curves. The mode is fixed at project creation.",
     # ── Старт: основная/начальная локация, историческая проза,
@@ -79,8 +87,8 @@ _EN: dict[str, str] = {
         "World knowledge: chronicle, institutions, prices, names, everyday life, technology. Do not paste plot or characters — the pipeline builds those. Reference facts take priority over the model's guesses on all world-building stages. Limit: 60000 characters.",
     "Для ЛитРПГ и попаданцев: откуда герой (город, время). Для обычных книг оставьте пустым. Подробнее — в Справке.":
         "For LitRPG and displaced heroes: where the hero comes from (city, time). Leave empty for ordinary books. Details in Help.",
-    "ЛитРПГ / РеалРПГ — жанровые промпты всех стадий: мир из двух слоёв, «Жанр» — жанр игры. Подробнее — в Справке.":
-        "LitRPG / RealRPG — genre prompts for every stage: a two-layer world, 'Genre' = the game world's genre. Details in Help.",
+    "ЛитРПГ / РеалРПГ — жанровые промпты всех стадий: мир из двух слоёв, «Жанр» — жанр игры. Бояръ-анимэ — путь воина в мире боярских родов: рост по ступеням дара и статуса, каждая ступень оплачивается. Подробнее — в Справке.":
+        "LitRPG / RealRPG — genre prompts for every stage: a two-layer world, 'Genre' = the game world's genre. Boyar Anime — a warrior's path in a world of boyar clans: growth through the steps of the gift and of status, each step paid for. Details in Help.",
     "Мир эпохи — по реальной истории, не выдумывается; «Жанр» остаётся жанром книги. Подробнее — в Справке.":
         "The era world is built from real history, not invented; 'Genre' stays the book's genre. Details in Help.",
     "Справка о мире/эпохе — факты приоритетнее догадок модели. Не обязательно.":
@@ -113,6 +121,8 @@ _EN: dict[str, str] = {
     "Слов на главу (пусто = из формата книги)": "Words per chapter (empty = from the book format)",
     "напр. 3000; пусто — формат книги проекта": "e.g. 3000; empty — use the project's book format",
     "Max tokens генерации главы": "Max tokens for chapter generation",
+    "Max tokens обычной модели — потолок вывода всех стадий (0 = без лимита)": "Max tokens of the main model — output ceiling for all stages (0 = no limit)",
+    "Strong max tokens — потолок вывода сильной модели (0 = без лимита)": "Strong max tokens — output ceiling of the strong model (0 = no limit)",
     "Сохранить": "Save",
     "Сохранить все настройки": "Save all settings",
     "Редактировать персонажа": "Edit character",

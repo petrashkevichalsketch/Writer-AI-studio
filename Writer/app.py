@@ -175,6 +175,7 @@ def api_create_project(
     language: str = Form("ru"),
     rpg_mode: str = Form("none"),
     hist_mode: str = Form("none"),
+    plot_structure: str = Form("stc"),
 ):
     if book_format not in config.BOOK_FORMATS:
         book_format = config.DEFAULT_BOOK_FORMAT
@@ -184,6 +185,8 @@ def api_create_project(
         rpg_mode = "none"
     if hist_mode not in config.HIST_MODES:
         hist_mode = "none"
+    if plot_structure not in config.PLOT_STRUCTURES:
+        plot_structure = "stc"
 
     # Защита от смешивания книг: если старый проект есть, стираем его
     # вместе с флагами утверждения. Иначе старые галочки останутся.
@@ -202,6 +205,7 @@ def api_create_project(
         language=language,
         rpg_mode=rpg_mode,
         hist_mode=hist_mode,
+        plot_structure=plot_structure,
     )
     return RedirectResponse(url="/pipeline", status_code=303)
 
