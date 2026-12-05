@@ -146,6 +146,19 @@ svg{display:block}
   background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2393301B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 4px center/12px}
 .field--title input{font:600 20px var(--f-display);letter-spacing:.01em}
 .field--title input::placeholder{font-weight:500}
+
+/* аннотация: наклонный «книжный» курсив */
+.field textarea{width:100%;background:rgba(255,252,244,.4);border:1.5px solid var(--line-2);
+  border-radius:6px;font:italic 15px/1.55 var(--f-display);color:var(--ink);
+  padding:10px 12px;transition:border-color .15s,background .15s;
+  resize:vertical;min-height:92px}
+.field textarea::placeholder{color:#B5AB8F;font-style:italic;font-family:var(--f-display)}
+.field textarea:focus{outline:none;border-color:var(--wax);background:rgba(255,252,244,.75)}
+.anno-preview{margin-top:10px;padding:12px 16px;background:#FBF7EC;border-left:3px solid var(--wax);
+  border-radius:4px;font:italic 15px/1.6 var(--f-display);color:var(--ink-2)}
+.anno-preview p{margin:0 0 .5em}
+.anno-preview p:last-child{margin-bottom:0}
+
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .row2--series{grid-template-columns:1fr 128px}
 
@@ -448,6 +461,12 @@ footer{border-top:1px solid var(--line);padding:20px 0 32px;display:flex;justify
             <div class="field"><label for="fSeries">Серия (необязательно)</label><input id="fSeries" maxlength="80" placeholder="например: Приключения" autocomplete="off"></div>
             <div class="field"><label for="fSeqNum">№ в серии</label><input id="fSeqNum" maxlength="10" placeholder="1" autocomplete="off"></div>
           </div>
+          <div class="field">
+            <label for="fAnnotation">Аннотация</label>
+            <textarea id="fAnnotation" maxlength="2000"
+                      placeholder="Краткое описание книги — появится на второй странице после обложки"></textarea>
+            <div class="anno-preview" id="annoPreview" hidden></div>
+          </div>
         </div>
       </section>
 
@@ -728,6 +747,18 @@ function renderPeek(){
       }).join('')
     : `<div class="hd">${escHtml(TI.tr('— файл без текста —'))}</div>`;
 }
+
+/* живой предпросмотр аннотации — курсивом, как будет в книге */
+function renderAnnotationPreview(){
+  const box = $('#annoPreview');
+  if (!box) return;
+  const val = $('#fAnnotation').value.trim();
+  if (!val){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = val.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    .map(s => '<p>' + escHtml(s) + '</p>').join('');
+}
+
 function updateGo(){
   $('#btnGo').disabled = !state.txt || state.busy;
   const note = $('#goNote');
@@ -819,6 +850,7 @@ function buildFB2(){
   const first = $('#fFirst').value.trim(), last = $('#fLast').value.trim();
   const genre = $('#fGenre').value, lang = $('#fLang').value;
   const series = $('#fSeries').value.trim(), seqN = $('#fSeqNum').value.trim();
+  const annotation = $('#fAnnotation').value.trim();
 
   /* разбор текста на секции и абзацы */
   const rawLines = t.text.replace(/\r\n?/g, '\n').split('\n');
@@ -854,6 +886,13 @@ function buildFB2(){
     L.push('    <author><nickname>' + TI.tr('Неизвестный автор') + '</nickname></author>');
   }
   L.push('    <book-title>' + escXml(title) + '</book-title>');
+  if (annotation){
+    L.push('    <annotation>');
+    for (const p of annotation.split(/\r?\n/).map(s => s.trim()).filter(Boolean)){
+      L.push('      <p><emphasis>' + escXml(p) + '</emphasis></p>');
+    }
+    L.push('    </annotation>');
+  }
   if (state.cover) L.push('    <coverpage><image l:href="#cover"/></coverpage>');
   L.push('    <lang>' + lang + '</lang>');
   if (series){
@@ -1005,9 +1044,10 @@ wireDrop($('#dropCover'), $('#fileCover'), loadCover);
   renderPeek(); renderPassport(); invalidate();
 });
 
-['#fTitle','#fFirst','#fLast'].forEach(id =>
+['#fTitle','#fFirst','#fLast','#fAnnotation'].forEach(id =>
   $(id).addEventListener('input', () => {
     if (id === '#fTitle') $('#fTitle').dataset.auto = '0';
+    if (id === '#fAnnotation') renderAnnotationPreview();
     renderBook(); invalidate();
   }));
 ['#fGenre','#fLang','#fSeries','#fSeqNum'].forEach(id =>
@@ -1091,6 +1131,9 @@ const EN = {
   "Язык книги": "Book language",
   "Серия (необязательно)": "Series (optional)",
   "№ в серии": "No. in series",
+  "Аннотация": "Annotation",
+  "Краткое описание книги — появится на второй странице после обложки":
+    "A short description — appears on the second page after the cover",
   "Антон": "Anton",
   "Чехов": "Chekhov",
   "например: Приключения": "e.g.: Adventures",
@@ -1164,13 +1207,13 @@ function refreshFileMeta(){
     `${state.cover.mime === 'image/jpeg' ? 'JPEG' : 'PNG'} · ${fmtKB(state.cover.size)}`;
 }
 ToolI18N.init(EN, () => {
-  renderBook(); renderPassport(); renderPeek(); updateGo(); refreshFileMeta();
+  renderBook(); renderPassport(); renderPeek(); renderAnnotationPreview(); updateGo(); refreshFileMeta();
   // надпись кнопки, перезаписанная JS во время сборки
   $('#btnLabel').textContent = TI.tr(state.busy ? 'Переплётываю…' : 'Переплести и скачать FB2');
 });
 
 /* ================= старт ================= */
-renderBook(); renderPassport(); updateGo();
+renderBook(); renderPassport(); renderAnnotationPreview(); updateGo();
 })();
 </script>
 </body>
