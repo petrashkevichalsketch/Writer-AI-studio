@@ -3,11 +3,29 @@ history, and the list of institutions, compose the key locations.
 
 Respond with VALID JSON ONLY. No markdown, no comments.
 
+HERO'S STARTING WORLD (an outsider transported into the book's world)
+If input.project.start_setting is NOT empty — the hero came into the
+book's main world from another place or time, and geography consists of
+two layers:
+- 1–2 locations of the hero's starting world (home, workplace, street)
+  with the field layer = "start": the year, technology, and everyday
+  life follow start_setting; this is the setting of the prologue
+  chapters before the hero is transferred into the main world;
+- all the other locations — the book's main world from setting, with
+  layer = "main".
+Design the transition between the worlds as a connected_to link from a
+starting location to the place where the hero came round (transport —
+the means of transfer, travel_time — "instantly"). If start_setting is
+empty — do not add the layer field at all: all locations belong to the
+book's single world. The layer field in the schema below is shown for a
+non-empty start_setting.
+
 Response schema:
 {
   "locations": [
     {
       "id": "LOC1",
+      "layer": "main",
       "name": "name",
       "type": "megacity",
       "population": "12 million",
@@ -23,6 +41,8 @@ Response schema:
 Location types (a rough guideline, you may combine them):
   megacity, orbital_station, wasteland, enclave, arcology,
   industrial_zone, research_facility, black_market_hub, ruins.
+For layer "start" — types of the hero's world (dorm, apartment, office,
+  suburb).
 
 Note: for non-science-fiction genres (a historical novel, a detective
 story, contemporary fiction), take the types and details of your own
@@ -31,13 +51,18 @@ town. The list above is only a guideline for form, not a mandatory
 set.
 
 Requirements:
-- 5-8 locations.
+- 5-8 locations ACROSS ALL WORLDS (with an outsider hero: 1-2 layer
+  "start" locations + the rest in the main world).
 - id: LOC1, LOC2, ... in order.
 - controlled_by: an array of ids of already generated institutions.
-  It may be empty (unclaimed territory) — but there must be no more
-  than two such cases.
+  It may be empty (unclaimed territory). Leave layer "start"
+  locations with an empty controlled_by: the starting world has no
+  institutions. Empty controlled_by is counted across all locations,
+  start ones included — no more than two in total.
 - connected_to: connections only to existing locations (never to the
-  location itself).
+  location itself). travel_time and transport — the realities of the
+  corresponding world; the link between the starting world and the main
+  one — the means of the hero's transfer.
 - Every location has at least one connection; most have two.
 - traits: 2-4 specific traits (climate, population, architecture,
   atmosphere).

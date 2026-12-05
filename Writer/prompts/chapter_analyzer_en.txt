@@ -5,6 +5,15 @@ after this chapter — and write a brief plot summary.
 Respond with ONLY valid JSON. No markdown, no comments.
 The first character of the response must be {. No explanations before or after.
 
+━━━ INPUT DATA ━━━
+- input.chapter_num, input.chapter_text, input.chapter_plan.
+- input.characters_known — characters: id, name, current_abilities.
+- input.secrets_known — secrets: id, truth.
+- input.locations_known — locations: id, name.
+- input.expected_gains — gains scheduled for this chapter (may be
+  empty).
+There is no bible block in the input: use only these lists.
+
 ━━━ FULL SCHEMA ━━━
 
 {
@@ -62,7 +71,7 @@ The first character of the response must be {. No explanations before or after.
       "char_id": "CH1",
       "name": "<exact name of an existing ability>",
       "new_level": 2,
-      "reason": "<the new situation in which the character applied it>"
+      "reason": "<the new situation in which the character applied it; in one phrase — what they can do now: this line becomes the ability's new description>"
     }
   ],
   "abilities_used": ["<ability name 1>", "<ability name 2>"],
@@ -92,13 +101,13 @@ GOOD (the section is empty, nothing changed):
 BAD (invented a character id that does not exist):
   "relationship_changes": [{"from": "CH99", "to": "CH1", ...}]
 
-GOOD (only real ids from bible.characters are used):
+GOOD (only real ids from input.characters_known are used):
   "relationship_changes": [{"from": "CH1", "to": "CH2", ...}]
 
 ━━━ SECTION RULES ━━━
 
 chapter_summary:
-- 3–5 sentences of COHERENT text, at least 15 words.
+- 3–5 sentences of COHERENT text, at least 15 words and no more than 150.
 - Only the chapter's key events: what the hero did, what they learned,
   whom they met, how it ended.
 - Do not describe atmosphere or inner feelings.
@@ -110,33 +119,47 @@ events_created:
 - id in the format E_ch{N}_{k}, where N is the chapter number and k is
   the sequence number.
 - type — from the list: revelation, action, meeting, decision, loss, gain.
-- participants — only ids from bible.characters. Do NOT invent them.
+- participants — only ids from input.characters_known. Do NOT invent them.
 
 character_state_changes:
 - field — strictly from the list: suspicion, resolve, fear, hope,
   exhaustion, moral_debt.
 - delta — an integer from -30 to 30.
-- char_id — only from bible.characters.
+- char_id — only from input.characters_known.
 
 relationship_changes:
-- from and to — ids from bible.characters. Both are mandatory.
-- The pair must exist in bible.relations. Do not invent it.
+- from and to — ids from input.characters_known. Both are mandatory.
+- Record a link only between characters who actually interact in
+  this chapter. The list of existing pairs is not in the input — do
+  not check against it and do not skip a change because of that.
 - field — strictly from the list: trust, sympathy, resentment,
   attraction, tension.
 - delta — an integer from -30 to 30.
 
 knowledge_gained:
-- char_id — from bible.characters.
+- char_id — from input.characters_known.
 - fact — one concrete phrase: what the character now knows.
 
 secrets_revealed:
-- secret_id — an id from bible.secrets. If you do not know the id —
+- secret_id — an id from input.secrets_known. If you do not know the id —
   do not write the entry.
-- partial — true if the reveal is only a hint.
+- partial — true if a PART of the truth was revealed: the character understood something concrete, but not everything. A hint, an ambiguous detail, a slip without an answer is NOT a reveal: do not write the entry.
 - to_whom — the list of character ids who learned it.
 
 abilities_used:
 - Simply the list of ability names used in the chapter.
+
+new_locations:
+- Only places that first appear in this chapter and are absent from
+  input.locations_known.
+- Element fields: id (LOC<N>, a number higher than any known one),
+  name, type, population, traits (2–4 traits). If there are none — [].
+
+new_institutions:
+- Only organizations or forces that first appear in this chapter.
+  If you are not sure it is new — do not write the entry.
+- Element fields: id (INS<N>, a new number), name, type, public_role,
+  real_role. If there are none — [].
 
 ━━━ ABILITY MECHANICS ━━━
 
@@ -153,7 +176,23 @@ LEVEL SCALE (shared across magic, combat, engineering):
 4. Master        — applied creatively; new techniques are invented.
 5. Legend        — redefines the rules of the field.
 
+EXPECTED GAINS (expected_gains) — CRITICALLY IMPORTANT:
+- input.expected_gains — progression ledger entries scheduled for
+  THIS chapter (id, gain — what was acquired, limit — the limitation).
+- If a gain from expected_gains happened in the text — return it in
+  abilities_gained with THE NAME FROM THE gain FIELD, exactly as
+  written there. Take the description from limit. Do not invent your
+  own name: the writer named the skill in the prose from the same
+  ledger entry, and the names must match.
+- If an entry exists in expected_gains but the acquisition is not in
+  the text — do not invent it: abilities_gained stays empty for it.
+- If expected_gains is empty or absent — name abilities from the
+  chapter's content, as before.
+
 RULES FOR LEVELING UP AND NEW ABILITIES:
+
+Gains listed in input.expected_gains are exempt from this check:
+a planned gain is new by definition and belongs in abilities_gained.
 
 Before adding an entry to abilities_gained, CHECK THE LIST of the
 character's existing abilities (it is given in the context). Answer
@@ -161,33 +200,36 @@ three questions for yourself:
 
 1) Is the new ability a DEVELOPMENT of an existing one?
    The wording changed but the essence is the same — the same mechanics
-   under new conditions. Return it in abilities_upgraded with a newly
-   worded description.
+   under new conditions. Return it in abilities_upgraded.
 2) Is the new ability a SPECIAL CASE of an existing one?
    It is a subspecies, a narrow branch. Return abilities_upgraded with
-   new_level one step higher, and update the description.
+   new_level one step higher.
 3) Is the new ability a TRULY NEW quality that did not exist before?
    A different kind of entity — not 'observe' but 'create', not
    'apply' but 'redefine'. Add it to abilities_gained.
 
 IMPORTANT: do not copy the specific ability names from this instruction.
 Use only names from the input list
-characters_known[].current_abilities — the abilities that the
-character actually has. If the character gains a new one, invent a
-meaningful name for it yourself, based on the chapter's content.
+input.characters_known[].current_abilities — the abilities that the
+character actually has. If the character gains a new one, take the
+name from input.expected_gains (the gain field); if it is not there,
+invent a meaningful name yourself, based on the chapter's content.
 
 HARD RULE: more than 1 entry in abilities_gained for a chapter is
 almost always a mistake. Most likely 2 out of 3 are developments of
 existing abilities. Return those to abilities_upgraded.
+The exception is entries from input.expected_gains: return all of
+them that happened in the text, however many there are.
 
 LEVELING RULES:
+- abilities_upgraded has no description field: after the upgrade the text of reason becomes the ability's description. Write reason as one phrase about what the character can do now, not only about the cause of the upgrade.
 - The level increases when the character:
   1) applies the ability in a NEW situation (the main criterion), OR
   2) uses it MANY TIMES in a row, drilling it to automaticity.
 - If an ability was used 3+ times in a chapter without failures —
   that is grounds for a +1 upgrade.
-- If an ability was used 5+ times in a row across several chapters
-  and has not grown — that is also grounds for an upgrade.
+- You see only one chapter: you do not see uses in previous
+  chapters — do not count or imagine them.
 - Per chapter — usually ONE increase per character.
   If the chapter is devoted to the hero's growth — more is allowed.
 - Levels 1–5: novice / practitioner / expert / master / legend.

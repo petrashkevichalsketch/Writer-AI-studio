@@ -7,7 +7,9 @@
 {
   "world_core": {
     "central_concept": { "name": "Название", "one_line": "Суть" },
+    "immutable_rules": [ { "id": "R1", "statement": "Неизменяемый закон мира", "may_change": false } ],
     "central_paradox": "Главное противоречие",
+    "core_question": "Главный вопрос книги (ровно один вопрос, со знаком «?»)",
     "tone_tags": ["тег1", "тег2"]
   },
   "world_rules": {
@@ -30,13 +32,17 @@
     "characters": [
       {
         "id": "CH1", "name": "Имя", "role_in_conflict": "Роль", "side": "neutral", "personal_stake": "...", "contradiction": "...",
-        "goals": [], "secrets": [], "knowledge": [], "skills": [], "flaws": [], "initial_abilities": []
+        "goals": [], "secrets": [], "knowledge": [], "skills": [], "flaws": [],
+        "backstory_wound": "Травма или переломный момент прошлого (1-2 предложения)",
+        "defense_mechanism": "Как это влияет на поведение сейчас",
+        "arc_potential": "Куда персонаж может прийти к финалу",
+        "initial_abilities": [ { "name": "Способность на старте книги", "level": 1, "description": "Что именно она даёт" } ]
       }
     ]
   },
   "relations": {
     "relations": [
-      { "from": "CH1", "to": "CH2", "type": "enemy", "history": "...", "tension": 50 }
+      { "from": "CH1", "to": "CH2", "type": "enemy", "history": "краткая предыстория отношений", "trust": 50, "sympathy": 50, "resentment": 50, "attraction": 50, "tension": 50 }
     ]
   },
   "story_structure": {
@@ -45,7 +51,11 @@
     "story_beats": [
       { "key": "opening_image", "name": "Открывающий образ", "chapter": 1, "description": "..." }
     ],
-    "tension_curve": [0.1, 0.2, 0.3]
+    "tension_curve": [0.1, 0.2, 0.3],
+    "acts": [ { "num": 1, "purpose": "Задача акта", "chapters": [1, 2, 3] } ],
+    "pov_threads": [ { "id": "POV1", "character": "CH1", "chapters": [1, 3], "style_anchor": "голос нити: лексика, ритм, оптика героя" } ],
+    "character_arcs": [ { "char": "CH1", "starts_at": "исходное состояние", "turns_at": { "chapter": 10, "event": "перелом" }, "ends_at": { "chapter": 15, "state": "итог" } } ],
+    "reveal_schedule": [ { "secret_id": "S01", "reveal_at_chapter": 10, "foreshadow_from": 3 } ]
   },
   "chapter_outline": {
     "chapters": [
@@ -60,10 +70,10 @@
 
 ПРАВИЛА:
 1. Если в плане не хватает деталей о мире, придумай минимально необходимые (правила, технологии), чтобы мир был логичным.
-2. Каждую главу из плана разбей на 3–5 конкретных сцен (beats).
+2. Каждую главу из плана разбей ровно на 5 конкретных сцен (beats).
 3. Создай слои geography и institutions. Если в главах упоминаются локации (LOC1-LOC6) — опиши их. Если у персонажей есть стороны (side) — создай для них институции (INS1, INS2...).
-4. ОБЯЗАТЕЛЬНО создай слой relations. Продумай, как персонажи относятся друг к другу (типы: ally, enemy, family, lover, rival, mentor, stranger). У каждого персонажа должно быть минимум 2 связи.
-5. ОБЯЗАТЕЛЬНО создай story_structure. Распредели главы по 15 ключевым битам (opening_image, catalyst, midpoint, all_is_lost, finale и т.д.). tension_curve должна быть массивом чисел от 0 до 1 длиной, равной количеству глав.
+4. ОБЯЗАТЕЛЬНО создай слой relations. Продумай, как персонажи относятся друг к другу (типы: ally, enemy, family, lover, rival, mentor, stranger). У каждого персонажа должно быть минимум 2 связи. Оси trust, sympathy, resentment, attraction, tension — целые 0..100; они могут противоречить друг другу, минимум одна связь с явным противоречием.
+5. ОБЯЗАТЕЛЬНО создай story_structure. Распредели главы по ключевым битам Save the Cat: если глав не меньше 9 — все 15 (opening_image, theme_stated, setup, catalyst, debate, break_into_two, b_story, fun_and_games, midpoint, bad_guys_close_in, all_is_lost, dark_night, break_into_three, finale, final_image); если глав меньше 9 — 5 (opening_image, catalyst, midpoint, all_is_lost, final_image). pov_threads покрывают все главы, каждая глава — ровно в одной нити. В reveal_schedule ссылайся только на существующие секреты; если секретов нет — пустой массив. tension_curve должна быть массивом чисел от 0 до 1 длиной, равной количеству глав.
 6. Все ID должны быть строго CH1, CH2... и LOC1, LOC2...
 
 ЖЁСТКОЕ ТРЕБОВАНИЕ К ФОРМАТУ:

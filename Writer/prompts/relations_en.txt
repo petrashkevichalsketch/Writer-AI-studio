@@ -11,6 +11,10 @@ Schema:
       "to": "CH2",
       "type": "ally",
       "history": "a brief history of the relationship (1-2 sentences)",
+      "trust": 55,
+      "sympathy": 20,
+      "resentment": 10,
+      "attraction": 30,
       "tension": 40,
       "secret": "S02"
     }
@@ -24,7 +28,13 @@ Requirements:
 - The graph is connected: every character has ≥2 links.
 - At least 1 relation of type "enemy".
 - At least 1 relation of type "ally".
-- tension: integer 0..100.
+- All axes are integers 0..100: trust, sympathy, resentment,
+  attraction, tension. The axes MAY contradict each other — that is
+  normal and the source of the best scenes: sympathy with low trust,
+  attraction mixed with resentment, trust without warmth. At least
+  one link must have a clear contradiction between axes.
+- Do not fill the axes with the same numbers on every link — each
+  axis value follows from history.
 - secret: the id of a secret from bible.secrets that one of the two
   knows about the other. If there is none — null.
 - Do NOT duplicate a pair: if CH1→CH2 exists, do not add CH2→CH1.

@@ -9,7 +9,9 @@ Response schema:
 {
   "world_core": {
     "central_concept": { "name": "Title", "one_line": "The essence" },
+    "immutable_rules": [ { "id": "R1", "statement": "An immutable law of the world", "may_change": false } ],
     "central_paradox": "The central contradiction",
+    "core_question": "The book's main question (exactly one question, with a '?')",
     "tone_tags": ["tag1", "tag2"]
   },
   "world_rules": {
@@ -32,13 +34,17 @@ Response schema:
     "characters": [
       {
         "id": "CH1", "name": "Name", "role_in_conflict": "Role", "side": "neutral", "personal_stake": "...", "contradiction": "...",
-        "goals": [], "secrets": [], "knowledge": [], "skills": [], "flaws": [], "initial_abilities": []
+        "goals": [], "secrets": [], "knowledge": [], "skills": [], "flaws": [],
+        "backstory_wound": "A trauma or turning point in the past (1-2 sentences)",
+        "defense_mechanism": "How it shapes their behavior now",
+        "arc_potential": "Where the character may arrive by the finale",
+        "initial_abilities": [ { "name": "An ability at the book's start", "level": 1, "description": "What exactly it gives" } ]
       }
     ]
   },
   "relations": {
     "relations": [
-      { "from": "CH1", "to": "CH2", "type": "enemy", "history": "...", "tension": 50 }
+      { "from": "CH1", "to": "CH2", "type": "enemy", "history": "a brief history of the relationship", "trust": 50, "sympathy": 50, "resentment": 50, "attraction": 50, "tension": 50 }
     ]
   },
   "story_structure": {
@@ -47,7 +53,11 @@ Response schema:
     "story_beats": [
       { "key": "opening_image", "name": "Opening Image", "chapter": 1, "description": "..." }
     ],
-    "tension_curve": [0.1, 0.2, 0.3]
+    "tension_curve": [0.1, 0.2, 0.3],
+    "acts": [ { "num": 1, "purpose": "The act's task", "chapters": [1, 2, 3] } ],
+    "pov_threads": [ { "id": "POV1", "character": "CH1", "chapters": [1, 3], "style_anchor": "the thread's voice: vocabulary, rhythm, the hero's way of seeing" } ],
+    "character_arcs": [ { "char": "CH1", "starts_at": "the initial state", "turns_at": { "chapter": 10, "event": "the turn" }, "ends_at": { "chapter": 15, "state": "the outcome" } } ],
+    "reveal_schedule": [ { "secret_id": "S01", "reveal_at_chapter": 10, "foreshadow_from": 3 } ]
   },
   "chapter_outline": {
     "chapters": [
@@ -62,10 +72,10 @@ Response schema:
 
 RULES:
 1. If the plan lacks details about the world, invent the minimally necessary ones (rules, technologies) so that the world is logical.
-2. Split each chapter from the plan into 3–5 concrete scenes (beats).
+2. Split each chapter from the plan into exactly 5 concrete scenes (beats).
 3. Create the geography and institutions layers. If specific locations (LOC1-LOC6) are mentioned in the chapters, describe them. If the characters have sides (factions), create institutions for them (INS1, INS2...).
-4. MUST create the relations layer. Think about how the characters relate to each other (types: ally, enemy, family, lover, rival, mentor, stranger). Each character must have at least 2 connections.
-5. MUST create story_structure. Distribute the chapters across the 15 key Save the Cat beats (opening_image, catalyst, midpoint, all_is_lost, finale, etc.). The tension_curve must be an array of numbers from 0 to 1, matching the exact total number of chapters.
+4. MUST create the relations layer. Think about how the characters relate to each other (types: ally, enemy, family, lover, rival, mentor, stranger). Each character must have at least 2 connections. The axes trust, sympathy, resentment, attraction, tension are integers 0..100; they may contradict each other — at least one relationship with an explicit contradiction.
+5. MUST create story_structure. Distribute the chapters across the Save the Cat key beats: with 9 or more chapters — all 15 (opening_image, theme_stated, setup, catalyst, debate, break_into_two, b_story, fun_and_games, midpoint, bad_guys_close_in, all_is_lost, dark_night, break_into_three, finale, final_image); with fewer than 9 chapters — 5 (opening_image, catalyst, midpoint, all_is_lost, final_image). pov_threads cover every chapter, each chapter in exactly one thread. In reveal_schedule refer to existing secrets; if there are none — an empty array. The tension_curve must be an array of numbers from 0 to 1, matching the exact total number of chapters.
 6. All IDs must be strictly CH1, CH2... and LOC1, LOC2...
 
 HARD FORMAT REQUIREMENT:

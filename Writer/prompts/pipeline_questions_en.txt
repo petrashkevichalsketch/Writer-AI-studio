@@ -25,8 +25,9 @@ Rules:
 - 3–5 questions. Fewer is not enough. More will tire the user.
 - The input contains a stage field — the stage that is about to be
   generated. Take into account what it builds, and ask about that.
-- The input contains project — the user's five fields (theme, genre,
-  setting, conflict, tone). Do NOT ask about them again.
+- The input contains project — the user's fields (theme, genre,
+  setting and era, starting location, conflict, tone). Do NOT ask about
+  them again.
 - The input contains bible — the world layers already built. Do NOT
   re-ask what is already decided there. Clarify only what is ambiguous
   or missing.

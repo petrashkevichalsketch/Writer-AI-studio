@@ -41,6 +41,10 @@ Requirements:
 - secrets: array of ids of secrets the character knows (may be empty).
 - skills: must not violate world_rules and immutable_rules. No
   superpowers for an ordinary person.
+- skills and initial_abilities must not duplicate each other: skills are
+  abilities without levels or mechanics (a profession, a craft, a
+  language, a hobby); initial_abilities are what is shown in action
+  with a level and a price.
 - flaws: concrete ones (not 'hot-tempered' but 'flares up whenever
   someone raises their voice').
 - backstory_wound and defense_mechanism: make them connected. The past

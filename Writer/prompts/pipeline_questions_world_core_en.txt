@@ -17,8 +17,9 @@ Schema:
 }
 
 CONTEXT
-The world core is built FIRST. All you have is the five project fields
-(theme, genre, setting and era, central conflict, tone). The world
+The world core is built FIRST. All you have is the project fields
+(theme, genre, setting and era, starting location, central conflict,
+tone). The world
 layers do not exist yet — they will be built on the basis of your
 questions and the user's answers.
 
@@ -35,9 +36,11 @@ WHAT TO ASK
   One question about the world, not about the plot.
 
 WHAT NOT TO DO
-- Do NOT ask about world rules, physics, or technology.
-- Do NOT ask about institutions, locations, characters, or secrets.
-- All of these are consequences of the core. They do not exist yet.
+- Do NOT ask about physics or technology, institutions, locations,
+  characters, or secrets: these are consequences of the core and do not
+  exist yet.
+- Asking about the world's immutable laws is fine — the core itself
+  sets them.
 - Do NOT re-ask the project fields — they are already given.
 
 Format rules
