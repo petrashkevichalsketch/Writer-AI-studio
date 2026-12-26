@@ -61,7 +61,7 @@ Not all models are equally suited for literary prose. Tested in practice:
 | Qwen3.6-35B-A3B (MoE) | ✅ | ⚠️ prone to loops and repetition |
 | Gemma-4-26B-A4B (MoE) | ✅ | ⚠️ prone to loops and repetition |
 | Gemini-4-Argon  | ✅✅✅ | ✅✅ average prose |
-| Claude Sonnet 5.6  | ✅✅ | ✅✅✅ excellent prose |
+| Claude Sonnet 5.6  | ✅✅✅ | ✅✅✅ excellent prose |
 
 **Why MoE models don't work for chapters:**
 They are Mixture-of-Experts models with ~3B active parameters. Computationally
