@@ -60,7 +60,7 @@ Not all models are equally suited for literary prose. Tested in practice:
 |---|---|---|
 | Gemma-4-31B + Claude-Opus-distill | ✅ | ✅✅ good prose |
 | Qwen3.6-35B-A3B (MoE) | ✅ | ⚠️ prone to loops and repetition |
-| Gemma-4-26B-A4B (MoE) | ✅ | ⚠️ prone to loops and repetition |
+| Qwen4-Max | ✅✅✅ | ✅✅ average prose |
 | Gemini-4-Argon  | ✅✅✅ | ✅✅ average prose |
 | Claude Sonnet 5.6  | ✅✅✅ | ✅✅✅ excellent prose |
 
