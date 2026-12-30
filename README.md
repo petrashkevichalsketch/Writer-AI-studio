@@ -2,7 +2,8 @@
 🌐 [Official Website & Landing Page](https://petrashkevichalsketch.github.io/Writer-AI-studio/)
 
 
-<img width="3813" height="2021" alt="Снимок экрана 2026-10-28 225310" src="https://github.com/user-attachments/assets/64553ea8-8ccd-4863-9ba2-10047fd65de7" />
+<img width="3707" height="1750" alt="Снимок экрана 2026-12-30 122955" src="https://github.com/user-attachments/assets/16800f17-56d2-4826-ba7c-03c70c27a48e" />
+
 
 
 **Bilingual project (RU/EN).** The interface language switches between Russian 
